@@ -19,6 +19,10 @@ class Encoder(nn.Module, ABC):
     """Image -> feature vector of length ``out_dim``."""
 
     out_dim: int
+    # Only encoders that implement ``forward_multiscale`` fill these in: the channel
+    # count and stride (input size / map size) of every skip map, high to low resolution.
+    skip_channels: list[int]
+    skip_strides: list[int]
 
     def __init__(self):
         super().__init__()
@@ -33,6 +37,19 @@ class Encoder(nn.Module, ABC):
         Grad-CAM reads its gradients from this map, and image-to-image models
         decode from it.
         """
+
+    def forward_multiscale(self, x: torch.Tensor) -> tuple[list[torch.Tensor], torch.Tensor]:
+        """``(B, C_in, H, W)`` -> ``(skips, latent)`` for U-Net decoders and captioning.
+
+        * ``skips``: feature maps larger than the latent, high to low resolution.
+          ``skips[i]`` has ``skip_channels[i]`` channels and is ``skip_strides[i]``
+          times smaller than the input.
+        * ``latent``: the deepest map, ``(B, out_dim, h, w)``; identical to
+          ``forward_features(x)``. Its global average pool is ``forward(x)``.
+
+        Optional: an encoder that cannot provide skips keeps this default.
+        """
+        raise NotImplementedError(f"{type(self).__name__} does not implement forward_multiscale")
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """``(B, C_in, H, W)`` -> ``(B, out_dim)`` by global average pooling."""

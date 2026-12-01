@@ -56,6 +56,9 @@ class VGGCNN(Encoder):
 
         self.features = nn.Sequential(*stages)
         self.out_dim = channels[-1]
+        # Every stage ends with a 2x2 maxpool, so stage i is 2**(i + 1) times smaller.
+        self.skip_channels = channels[:-1]
+        self.skip_strides = [2 ** (i + 1) for i in range(len(channels) - 1)]
 
         self._init_weights()
 
@@ -73,3 +76,10 @@ class VGGCNN(Encoder):
 
     def forward_features(self, x: torch.Tensor) -> torch.Tensor:
         return self.features(x)
+
+    def forward_multiscale(self, x: torch.Tensor) -> tuple[list[torch.Tensor], torch.Tensor]:
+        maps = []
+        for stage in self.features:
+            x = stage(x)
+            maps.append(x)
+        return maps[:-1], maps[-1]

@@ -81,6 +81,10 @@ class ScratchCNN(Encoder):
             stages.append(nn.Sequential(*layers))
         self.stages = nn.ModuleList(stages)
         self.out_dim = widths[-1]
+        # Skips = every stage except the last (the last one is the latent).
+        # Stage i is stem_stride * 2**i times smaller than the input (one maxpool per stage).
+        self.skip_channels = widths[:-1]
+        self.skip_strides = [stem_stride * 2 ** i for i in range(depth - 1)]
         self._init_weights()
 
     def _init_weights(self) -> None:
@@ -102,3 +106,7 @@ class ScratchCNN(Encoder):
 
     def forward_features(self, x: torch.Tensor) -> torch.Tensor:
         return self.forward_stages(x)[-1]
+
+    def forward_multiscale(self, x: torch.Tensor) -> tuple[list[torch.Tensor], torch.Tensor]:
+        maps = self.forward_stages(x)
+        return maps[:-1], maps[-1]

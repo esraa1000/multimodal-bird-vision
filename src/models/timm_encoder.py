@@ -34,6 +34,13 @@ class TimmEncoder(Encoder):
         )
 
         self.out_dim = self.model.num_features
+        # timm lists the main feature maps of a backbone (channels, stride) in feature_info.
+        # Skips = the maps with a smaller stride than the final one (the latent).
+        info = self.model.feature_info
+        final_stride = info[-1]["reduction"]
+        self._skip_indices = [i for i, f in enumerate(info) if f["reduction"] < final_stride]
+        self.skip_channels = [info[i]["num_chs"] for i in self._skip_indices]
+        self.skip_strides = [info[i]["reduction"] for i in self._skip_indices]
         self.trainable_stages = trainable_stages
         self.freeze_bn_stats = freeze_bn_stats
         if trainable_stages is not None:
@@ -69,3 +76,9 @@ class TimmEncoder(Encoder):
 
     def forward_features(self, x: torch.Tensor) -> torch.Tensor:
         return self.model.forward_features(x)
+
+    def forward_multiscale(self, x: torch.Tensor) -> tuple[list[torch.Tensor], torch.Tensor]:
+        # One pass: the final map plus the map at every feature_info level.
+        latent, maps = self.model.forward_intermediates(
+            x, indices=len(self.model.feature_info), intermediates_only=False)
+        return [maps[i] for i in self._skip_indices], latent
