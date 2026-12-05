@@ -118,6 +118,8 @@ def cmd_predict(args: argparse.Namespace) -> None:
         raise SystemExit("--gradcam-class and --output-dir require --gradcam")
     options = {"gradcam": args.gradcam, "gradcam_class": args.gradcam_class,
                "output_dir": args.output_dir, "label": args.label}
+    if args.beam_size is not None:
+        options["beam_size"] = args.beam_size
     result = _build_task(cfg).predict(Path(args.ckpt), Path(args.image), **options)
     print(json.dumps(result, indent=2))
 
@@ -168,6 +170,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gradcam-class", type=int, help="explain this class id; defaults to the predicted class")
     p.add_argument("--label", type=int, help="known true class id, to mark the prediction correct or incorrect")
     p.add_argument("--output-dir", help="parent folder for a unique Grad-CAM output directory")
+    p.add_argument("--beam-size", type=int, help="caption task: beam width (1 = greedy); default eval.beam_size")
     p.set_defaults(func=cmd_predict)
 
     p = sub.add_parser("tune", help="run (a shard of) a grid or random hyperparameter search")
