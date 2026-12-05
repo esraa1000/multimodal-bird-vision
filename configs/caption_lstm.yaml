@@ -1,0 +1,16 @@
+# Show and Tell (Vinyals et al., 2015): the pooled image feature initializes the LSTM state,
+# then the LSTM writes the caption without looking at the image again. Baseline decoder.
+defaults: caption_base.yaml
+run_name: caption_lstm
+
+tracker:
+  tags: [caption, lstm, efficientnet_b0]
+
+model:
+  decoder:
+    name: lstm_decoder
+    params:
+      embed_dim: 256
+      hidden_dim: 512
+      attention: false
+      dropout: 0.5
