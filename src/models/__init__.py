@@ -8,6 +8,7 @@ modules here so they register.
 from src.models import scratch_cnn  # noqa: F401
 from src.models import vgg_cnn  # noqa: F401
 from src.models import timm_encoder  # noqa: F401
+from src.models import caption  # noqa: F401  (caption decoders)
 
 from src.models.base import Classifier, Encoder
 from src.models.factory import build_classifier
