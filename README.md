@@ -11,9 +11,9 @@ CSE488 course project.
 The integrated Milestone 1 branch is `integration/milestone1`. It combines the
 data pipeline, EDA, scratch-CNN experiments, grid/random tuning, EfficientNet,
 VGG-style CNN, and ResNet-50 experiments while preserving the original branch
-histories. Classification training, evaluation, and prediction are implemented.
-Grad-CAM is available for classification; colorization and captioning remain
-Milestone 2 placeholders.
+histories. Classification training, evaluation, and prediction are implemented,
+with Grad-CAM. Captioning (Task 2.2) is implemented on `feat/captioning`: see
+[Captioning](#captioning-task-22). Colorization is developed on its own branch.
 
 ## Setup
 
@@ -187,6 +187,74 @@ is used, and hooks are removed after each call, including errors. Fully frozen
 encoders are supported. See the [labeled comparison and verification report](docs/gradcam_analysis.md)
 for all three trained models, correct/incorrect cases, limitations, and reproduction.
 
+## Captioning (Task 2.2)
+
+The visual encoder is **frozen**; a decoder learns to write a caption word by word from its
+feature map (7 x 7 x 1280 for EfficientNet-B0, 14 x 14 x 512 for the scratch CNN). Three
+decoders, each on both encoders:
+
+| Config | Encoder | Decoder |
+|---|---|---|
+| `caption_lstm_attention.yaml` | EfficientNet-B0 (ImageNet = the frozen Milestone 1 encoder) | LSTM + attention (Show, Attend and Tell) |
+| `caption_transformer.yaml` | EfficientNet-B0 | Transformer decoder (3 layers, 8 heads) |
+| `caption_lstm.yaml` | EfficientNet-B0 | LSTM, image only as initial state (Show and Tell) |
+| `caption_lstm_attention_scratch.yaml` | scratch residual CNN (Milestone 1) | LSTM + attention |
+| `caption_transformer_scratch.yaml` | scratch residual CNN | Transformer |
+| `caption_lstm_scratch.yaml` | scratch residual CNN | Show and Tell |
+| `caption_smoke.yaml` | tiny, no download | quick CPU pipeline check |
+
+Shared settings are in `configs/caption_base.yaml`. Captions use the vocabulary in
+`configs/data/vocab.json` (1,495 words from the training split, see `src/data/captions.py`).
+
+```bash
+# Pipeline check on the real data (CPU, a few minutes, nothing uploaded)
+python -m src.cli train --config configs/caption_smoke.yaml
+
+# Train (GPU: about 12 min for the LSTM + attention on a Kaggle T4)
+python -m src.cli train --config configs/caption_lstm_attention.yaml
+
+# Scratch encoder: point to the Milestone 1 checkpoint (scratch_residual_cnn.pt on Drive,
+# W&B artifact d4zbwocv-best_model); image size and normalization are read from it
+python -m src.cli train --config configs/caption_lstm_attention_scratch.yaml \
+    model.encoder.checkpoint=path/to/scratch_residual_cnn.pt
+
+# Evaluate on the test split: BLEU-1..4, ROUGE-L, CIDEr-D (beam search, eval.beam_size=3)
+python -m src.cli evaluate --config configs/caption_lstm_attention.yaml --ckpt outputs/<run>/best.pt --split test
+python -m src.cli evaluate --config configs/caption_lstm_attention.yaml --ckpt outputs/<run>/best.pt --split test eval.beam_size=1   # greedy
+
+# Caption one image (greedy and beam); --attention also saves where it looked for each word
+python -m src.cli predict --config configs/caption_lstm_attention.yaml --ckpt outputs/<run>/best.pt --image bird.jpg
+python -m src.cli predict --config configs/caption_lstm_attention.yaml --ckpt outputs/<run>/best.pt --image bird.jpg --beam-size 5 --attention
+```
+
+`--attention` works only with the attention LSTM. A caption checkpoint contains the encoder,
+the decoder and the vocabulary, so `evaluate` and `predict` need nothing else.
+
+**Training.** Teacher forcing with cross-entropy over real words (padding ignored), AdamW,
+cosine schedule, label smoothing 0.1. Because the encoder is frozen and training images are not
+augmented, its features are computed **once** and kept on the GPU (`data.cache_features`), and
+every epoch uses **all 10 captions** of each image (`data.all_captions`: 53,900 pairs per epoch).
+Every epoch the model also writes validation captions on its own (greedy); `best.pt` is the
+epoch with the best validation CIDEr-D (`train.select_metric`).
+
+**Outputs.** Training: `best.pt`, `last.pt` (resume with `--resume`), `training_curves.png`
+(loss + BLEU-4 / ROUGE-L / CIDEr-D). Evaluation: `metrics.json`, `captions.csv` (generated
+caption, CIDEr and 3 references per image), `examples_best.png`, `examples_worst.png`.
+
+**Results** (test split, 5,794 images, beam 3; W&B project `deep_learning_birds/multimodal-bird-vision`):
+
+| Encoder | Decoder | BLEU-1 | BLEU-4 | ROUGE-L | CIDEr-D | Distinct words |
+|---|---|---|---|---|---|---|
+| EfficientNet-B0 | **LSTM + attention** | **0.921** | **0.680** | **0.757** | **0.835** | **59** |
+| EfficientNet-B0 | Transformer | 0.920 | 0.679 | 0.756 | 0.808 | 41 |
+| EfficientNet-B0 | Show and Tell | 0.917 | 0.674 | 0.752 | 0.767 | 31 |
+| Scratch CNN | LSTM + attention | 0.917 | 0.676 | 0.754 | 0.797 | 44 |
+| Scratch CNN | Show and Tell | 0.917 | 0.670 | 0.751 | 0.752 | 34 |
+| Scratch CNN | Transformer | 0.912 | 0.665 | 0.744 | 0.728 | 29 |
+| EfficientNet-B0 | LSTM + attention, greedy | 0.910 | 0.585 | 0.683 | 0.623 | 86 |
+
+Details, run ids and analysis: [`docs/captioning_results.md`](docs/captioning_results.md).
+
 ## Hyperparameter tuning (grid vs. random search)
 
 Both searches tune `train.lr`, `train.weight_decay` and `model.dropout` on the scratch CNN with the
@@ -260,8 +328,7 @@ tracker:
   # notes: First baseline experiment
 ```
 
-Classification supports training, evaluation, and prediction; colorization and
-captioning are still placeholders. The debug task can check tracking. Task code uses
+Classification and captioning support training, evaluation, and prediction. The debug task can check tracking. Task code uses
 the existing `Tracker` interface: `log_metrics`, `log_summary`, `log_artifact`,
 and `log_figure`. Figures appear as W&B images and downloadable artifacts.
 The `step` argument is recorded as the `trainer/step` chart axis, independently
