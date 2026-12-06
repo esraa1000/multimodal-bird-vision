@@ -35,8 +35,3 @@ class _NotImplementedTask(Task):
 @TASKS.register("colorization")
 class ColorizationTask(_NotImplementedTask):
     owner, milestone = "TBD", "2"
-
-
-@TASKS.register("caption")
-class CaptionTask(_NotImplementedTask):
-    owner, milestone = "TBD", "2"

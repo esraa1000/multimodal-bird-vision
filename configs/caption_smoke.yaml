@@ -1,0 +1,28 @@
+# Captioning pipeline check on the real data in a few minutes on a CPU (nothing uploaded).
+#   python -m src.cli train --config configs/caption_smoke.yaml
+# The scores are meaningless; it only proves data -> encoder -> decoder -> metrics -> checkpoint.
+defaults: caption_lstm_attention.yaml
+run_name: caption_smoke
+
+tracker:
+  name: local
+
+model:
+  encoder:
+    params:
+      pretrained: false     # no download needed
+
+data:
+  img_size: 64
+  batch_size: 16
+  num_workers: 0
+
+train:
+  epochs: 2
+  warmup_epochs: 0
+  max_batches: 5
+  eval_max_batches: 2
+  upload_checkpoint: false
+
+eval:
+  max_batches: 2

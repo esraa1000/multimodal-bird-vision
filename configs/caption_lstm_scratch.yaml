@@ -1,0 +1,15 @@
+# caption_lstm.yaml on the encoder trained from scratch in Milestone 1 (residual CNN,
+# 512 channels at 14x14 = 196 positions). Image size and normalization come from the checkpoint.
+# Download scratch_residual_cnn.pt from Drive (DL_Milestone1_Models/final/) to the path below.
+defaults: caption_lstm.yaml
+run_name: caption_lstm_scratch
+
+tracker:
+  tags: [caption, lstm, scratch]
+
+model:
+  encoder:
+    checkpoint: checkpoints/final_scratch/best.pt
+
+data:
+  normalize: dataset
