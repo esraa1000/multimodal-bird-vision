@@ -26,19 +26,21 @@ model:
 data:
   normalize: imagenet       # must match the encoder (taken from encoder.checkpoint when set)
   augment: none             # captions mention left/right and colours: no flips or colour jitter
+  cache_features: true      # run the frozen encoder once, keep its features on the GPU (needs augment: none)
+  all_captions: true        # every epoch trains on all 10 captions of every image (53,900 pairs)
   batch_size: 64
   num_workers: 2
   vocab_file: configs/data/vocab.json
 
 train:
-  epochs: 25
+  epochs: 15               # 843 steps per epoch with all_captions (was 85)
   lr: 4.0e-4
   weight_decay: 0.01
   warmup_epochs: 1
   min_lr: 1.0e-5
   label_smoothing: 0.1
   grad_clip: 5.0
-  early_stopping_patience: 5
+  early_stopping_patience: 4
   eval_every: 1             # write val captions (greedy) and score them every N epochs
   eval_max_batches: null    # limit the val captioning (quick checks only)
   select_metric: val/cider  # best.pt = best val CIDEr-D (or val/bleu4, val/loss)

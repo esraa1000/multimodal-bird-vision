@@ -3,6 +3,7 @@
 import csv
 import json
 import math
+from pathlib import Path
 
 import pytest
 import torch
@@ -207,3 +208,68 @@ def test_train_evaluate_predict_from_the_cli(caption_cub, config, capsys):  # no
     main(["predict", "--config", config, "--ckpt", best, "--image", str(image), "--beam-size", "2", *overrides])
     pred = last_json(capsys.readouterr().out)
     assert pred["beam_size"] == 2 and isinstance(pred["caption"], str)
+
+    attention_args = ["predict", "--config", config, "--ckpt", best, "--image", str(image), "--attention",
+                      "--output-dir", str(caption_cub.root.parent / "attention"), *overrides]
+    if "attention" in config:
+        main(attention_args)
+        pred = last_json(capsys.readouterr().out)
+        assert pred["caption"] == "" or Path(pred["attention_map"]).is_file()
+    else:
+        with pytest.raises(ValueError, match="attention"):
+            main(attention_args)
+
+
+# ------------------------------------------------------------ cached features / all captions
+
+def provider_setup(caption_cub, *extra):  # noqa: F811
+    from src.config import load_config
+    from src.data import build_caption_dataloaders
+    cfg = load_config("configs/caption_lstm_attention.yaml",
+                      caption_cub.overrides + ["model.encoder.params.pretrained=false", "train.progress=false",
+                                               *extra])
+    model = tiny_model()
+    return cfg, model, build_caption_dataloaders(cfg)
+
+
+def test_cached_batches_cover_every_caption_and_match_the_encoder(caption_cub):  # noqa: F811
+    from src.training.caption_batches import CachedCaptionBatches, OnTheFlyCaptionBatches, build_caption_batches
+    cfg, model, loaders = provider_setup(caption_cub)
+    cached = build_caption_batches(model, loaders, cfg, torch.device("cpu"))
+    assert isinstance(cached, CachedCaptionBatches)
+    n_images = len(loaders["train"].dataset)
+
+    rows = [cap for _, caps in cached.train_batches(1) for cap in caps]
+    assert len(rows) == 10 * n_images          # every caption of every image, once per epoch
+    assert all(int(r[0]) == SOS_ID for r in rows)
+    assert cached.num_train_batches() == -(-10 * n_images // cfg.data.batch_size)
+
+    # The cached features of the validation images are what the encoder gives (fp16 rounding).
+    fly = OnTheFlyCaptionBatches(model, loaders, torch.device("cpu"))
+    (m_cached, refs_a, names_a), (m_fly, refs_b, names_b) = next(cached.val_ref_batches()), next(fly.val_ref_batches())
+    assert names_a == names_b and refs_a == refs_b
+    assert torch.allclose(m_cached.float(), m_fly, atol=1e-2, rtol=1e-2)
+    (_, cap_a), (_, cap_b) = next(cached.val_batches()), next(fly.val_batches())
+    assert torch.equal(cap_a, cap_b)          # validation loss uses the same first captions
+
+    # Shuffling is reproducible per epoch and differs between epochs.
+    first = [c.tolist() for _, c in cached.train_batches(1)]
+    assert first == [c.tolist() for _, c in cached.train_batches(1)]
+    assert first != [c.tolist() for _, c in cached.train_batches(2)]
+
+
+def test_one_caption_per_image_and_augmentation_fall_back_correctly(caption_cub):  # noqa: F811
+    from src.training.caption_batches import OnTheFlyCaptionBatches, build_caption_batches
+    cfg, model, loaders = provider_setup(caption_cub, "data.all_captions=false")
+    one = build_caption_batches(model, loaders, cfg, torch.device("cpu"))
+    assert sum(len(c) for _, c in one.train_batches(1)) == len(loaders["train"].dataset)
+
+    cfg, model, loaders = provider_setup(caption_cub, "data.augment=light")
+    assert isinstance(build_caption_batches(model, loaders, cfg, torch.device("cpu")), OnTheFlyCaptionBatches)
+
+
+def test_training_on_the_fly_still_works_end_to_end(caption_cub, capsys):  # noqa: F811
+    overrides = caption_cub.overrides + ["model.encoder.params.pretrained=false", "train.epochs=1",
+                                         "train.warmup_epochs=0", "data.cache_features=false"]
+    main(["train", "--config", "configs/caption_lstm_attention.yaml", *overrides])
+    assert last_json(capsys.readouterr().out)["epochs_trained"] == 1
