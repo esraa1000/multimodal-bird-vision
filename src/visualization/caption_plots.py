@@ -52,6 +52,36 @@ def plot_caption_examples(images: list[np.ndarray], hypotheses: list[str], refer
     return _save(fig, out_path, rect=(0, 0, 1, 0.97))
 
 
+def plot_attention_map(image: np.ndarray, words: list[str], attention: np.ndarray, grid: tuple[int, int],
+                       out_path: str | Path, title: str, cols: int = 5) -> Path:
+    """One panel per generated word: where the decoder looked when it wrote that word.
+
+    ``attention`` is ``(len(words), h * w)`` (each row sums to 1); each row is reshaped to the
+    encoder grid ``(h, w)`` (7x7 EfficientNet-B0, 14x14 scratch CNN), smoothly upsampled to the
+    image size and drawn over the image (bright = looked here).
+    """
+    from PIL import Image as PILImage
+
+    H, W = image.shape[:2]
+    panels = ["<image>"] + list(words)
+    rows = int(np.ceil(len(panels) / cols))
+    fig, axes = plt.subplots(rows, cols, figsize=(2.6 * cols, 2.8 * rows), squeeze=False)
+    for ax in axes.flat:
+        ax.axis("off")
+    for k, (ax, word) in enumerate(zip(axes.flat, panels)):
+        ax.imshow(image)
+        if k == 0:
+            ax.set_title("input", fontsize=10)
+            continue
+        alpha = attention[k - 1].reshape(grid)
+        alpha = alpha / max(alpha.max(), 1e-8)
+        up = np.asarray(PILImage.fromarray((alpha * 255).astype(np.uint8)).resize((W, H), PILImage.BICUBIC)) / 255.0
+        ax.imshow(up, cmap="jet", alpha=0.5, vmin=0, vmax=1)
+        ax.set_title(word, fontsize=11)
+    fig.suptitle(title, fontsize=11)
+    return _save(fig, out_path, rect=(0, 0, 1, 0.95))
+
+
 def denormalize(images, mean, std) -> list[np.ndarray]:
     """Normalized ``(B, 3, H, W)`` tensor -> list of ``(H, W, 3)`` arrays in [0, 1] for imshow."""
     x = images.detach().float().cpu().numpy()
