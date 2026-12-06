@@ -3,6 +3,7 @@
     python -m src.cli train    --config configs/caption_lstm_attention.yaml
     python -m src.cli evaluate --config configs/caption_lstm_attention.yaml --ckpt <run>/best.pt --split test
     python -m src.cli predict  --config configs/caption_lstm_attention.yaml --ckpt <run>/best.pt --image bird.jpg
+    python -m src.cli predict  ... --image bird.jpg --attention     # + where it looked for each word
 
 A caption checkpoint holds the whole model (frozen encoder + decoder), the vocabulary and the
 encoder architecture, so ``evaluate`` and ``predict`` need neither the Milestone 1 checkpoint
@@ -28,10 +29,11 @@ from src.evaluation.caption_metrics import caption_metrics, cider_d
 from src.models.caption import build_caption_model, load_encoder
 from src.registry import MODELS, TASKS
 from src.tasks.base import Task
+from src.training.caption_batches import build_caption_batches, encode_ref_batches
 from src.training.caption_trainer import CaptionTrainer, generate_captions
 from src.utils.device import get_device
-from src.utils.paths import resolve_path
-from src.visualization.caption_plots import denormalize, plot_caption_examples
+from src.utils.paths import make_run_dir, resolve_path
+from src.visualization.caption_plots import denormalize, plot_attention_map, plot_caption_examples
 
 
 def _plain(section) -> dict:
@@ -57,7 +59,9 @@ class CaptionTask(Task):
         vocab = Vocabulary.load(resolve_path(cfg.data.get("vocab_file", VOCAB_FILE)))
         loaders = build_caption_dataloaders(cfg)
         model = build_caption_model(model_cfg, len(vocab), cfg.data.get("img_size", 224), encoder)
-        trainer = CaptionTrainer(model, loaders, vocab, cfg, tracker, run_dir, device,
+        model.to(device)
+        batches = build_caption_batches(model, loaders, cfg, device)
+        trainer = CaptionTrainer(model, batches, vocab, cfg, tracker, run_dir, device,
                                  checkpoint_extra={"encoder_arch": arch})
         return trainer.fit(resume_from=cfg.train.get("resume"))
 
@@ -73,7 +77,7 @@ class CaptionTask(Task):
         ev = cfg.get("eval", {}) or {}
         beam_size = int(ev.get("beam_size", 3))
         length_penalty = float(ev.get("length_penalty", 0.7))
-        hyps, refs, names = generate_captions(model, loader, vocab, device, beam_size,
+        hyps, refs, names = generate_captions(model, encode_ref_batches(model, loader, device), vocab, device, beam_size,
                                               max_batches=ev.get("max_batches"), progress=True,
                                               length_penalty=length_penalty)
         metrics = caption_metrics(hyps, refs)
@@ -106,8 +110,35 @@ class CaptionTask(Task):
             x = transform(source.convert("RGB")).unsqueeze(0).to(device)
         beam_size = options.get("beam_size") or int((self.cfg.get("eval", {}) or {}).get("beam_size", 3))
         greedy = vocab.decode(model.generate(x, vocab.max_len + 1, beam_size=1)[0])
-        beam = vocab.decode(model.generate(x, vocab.max_len + 1, beam_size=beam_size)[0])
-        return {"image": str(image_path), "caption": beam, "beam_size": beam_size, "greedy_caption": greedy}
+        beam_ids = model.generate(x, vocab.max_len + 1, beam_size=beam_size)[0]
+        beam = vocab.decode(beam_ids)
+        result = {"image": str(image_path), "caption": beam, "beam_size": beam_size, "greedy_caption": greedy}
+        if options.get("attention") and not beam_ids:
+            result["attention_map"] = None    # an empty caption has no words to explain
+        elif options.get("attention"):
+            result["attention_map"] = str(self._attention_figure(model, x, beam_ids, vocab, data, image_path,
+                                                                 beam_size, options.get("output_dir")))
+        return result
+
+    def _attention_figure(self, model, x, ids, vocab, data_cfg, image_path, beam_size, output_dir) -> Path:
+        """Feed the generated caption back through the decoder (teacher forcing gives exactly the
+        attention the model had while generating, because the decoder is causal) and plot it."""
+        if not getattr(model.decoder, "attention", False):
+            raise ValueError("--attention needs a decoder with attention (lstm_decoder with attention: true)")
+        tokens = torch.tensor([[vocab.sos_id, *ids]], device=x.device)
+        with torch.no_grad():
+            memory = model.encode(x)
+            model.decoder(memory, tokens)
+            latent = model.encoder.forward_features(x)
+        attention = model.decoder.last_attention[0].cpu().numpy()        # (words, h*w); step t wrote ids[t]
+        grid = tuple(latent.shape[-2:])
+        mean, std = get_mean_std(data_cfg.get("normalize", "imagenet"))
+        out_dir = make_run_dir(output_dir or self.cfg.get_path("paths.output_dir", "outputs"),
+                               f"attention_{Path(image_path).stem}")
+        words = [vocab.itos[i] for i in ids]
+        return plot_attention_map(denormalize(x, mean, std)[0], words, attention, grid,
+                                  out_dir / "attention.png",
+                                  f"\"{' '.join(words)}\" (beam {beam_size}, {grid[0]}x{grid[1]} grid)")
 
     # ---------------------------------------------------------------- helpers
 

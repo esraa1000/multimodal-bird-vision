@@ -1,13 +1,15 @@
 """Training loop for the caption decoder (teacher forcing + caption-metric model selection).
 
-    trainer = CaptionTrainer(model, loaders, vocab, cfg, tracker, run_dir, device)
+    batches = build_caption_batches(model, loaders, cfg, device)   # cached features by default
+    trainer = CaptionTrainer(model, batches, vocab, cfg, tracker, run_dir, device)
     result = trainer.fit()                          # or fit(resume_from=".../last.pt")
 
 Each epoch:
 
 1. **train**: teacher forcing. The decoder sees ``captions[:, :-1]`` (``<sos>`` + true words)
    and learns to predict ``captions[:, 1:]`` (true words + ``<eos>``) with cross-entropy over
-   real words only (``<pad>`` ignored). One random caption of the ten per image, new each epoch.
+   real words only (``<pad>`` ignored). By default every caption of every image, read from
+   cached encoder features (see ``src.training.caption_batches``).
 2. **val loss**: the same on the first caption of each validation image.
 3. **val captions** (every ``train.eval_every`` epochs): the model writes captions on its own
    (greedy, no teacher forcing) and BLEU / ROUGE-L / CIDEr-D are computed against all ten
@@ -41,18 +43,22 @@ from src.visualization.caption_plots import plot_caption_curves
 
 
 @torch.no_grad()
-def generate_captions(model: CaptionModel, loader, vocab: Vocabulary, device: torch.device,
+def generate_captions(model: CaptionModel, batches, vocab: Vocabulary, device: torch.device,
                       beam_size: int = 1, max_batches: int | None = None, progress: bool = False,
                       length_penalty: float = 0.7):
-    """Caption every image of a ``*_refs`` loader -> ``(hypotheses, references, file_names)``."""
+    """Caption every image -> ``(hypotheses, references, file_names)``.
+
+    ``batches`` yields ``(memory, references, file_names)``: from cached features
+    (``provider.val_ref_batches()``) or from a ``*_refs`` loader via ``encode_ref_batches``.
+    """
     hyps, refs, names = [], [], []
     max_len = vocab.max_len + 1          # words + <eos>
-    for i, (images, references, file_names) in enumerate(
-            tqdm(loader, desc=f"captioning (beam {beam_size})", leave=False, disable=not progress)):
+    for i, (memory, references, file_names) in enumerate(
+            tqdm(batches, desc=f"captioning (beam {beam_size})", leave=False, disable=not progress)):
         if max_batches and i >= max_batches:
             break
         with torch.autocast(device.type, enabled=device.type == "cuda"):
-            ids = model.generate(images.to(device, non_blocking=True), max_len, beam_size, length_penalty)
+            ids = model.generate_from_memory(memory, max_len, beam_size, length_penalty)
         hyps.extend(vocab.decode(row) for row in ids)
         refs.extend(references)
         names.extend(file_names)
@@ -60,12 +66,13 @@ def generate_captions(model: CaptionModel, loader, vocab: Vocabulary, device: to
 
 
 class CaptionTrainer:
-    def __init__(self, model: CaptionModel, loaders: dict, vocab: Vocabulary, cfg, tracker: Tracker,
+    def __init__(self, model: CaptionModel, batches, vocab: Vocabulary, cfg, tracker: Tracker,
                  run_dir: str | Path, device: torch.device, checkpoint_extra: dict | None = None):
+        """``batches``: a provider from ``src.training.caption_batches`` (cached or on the fly)."""
         self.cfg, self.t = cfg, cfg.train
         self.device = device
         self.model = model.to(device)
-        self.loaders, self.vocab = loaders, vocab
+        self.batches, self.vocab = batches, vocab
         self.tracker = tracker
         self.run_dir = Path(run_dir)
         self.run_dir.mkdir(parents=True, exist_ok=True)
@@ -106,8 +113,9 @@ class CaptionTrainer:
         for epoch in range(self.start_epoch, self.epochs + 1):
             t0 = time.time()
             lr = self.optimizer.param_groups[-1]["lr"]
-            train_stats = self._run_epoch(self.loaders["train"], True, f"epoch {epoch}/{self.epochs} train")
-            val_stats = self._run_epoch(self.loaders["val"], False, f"epoch {epoch}/{self.epochs} val")
+            train_stats = self._run_epoch(self.batches.train_batches(epoch), True,
+                                          f"epoch {epoch}/{self.epochs} train", self.batches.num_train_batches())
+            val_stats = self._run_epoch(self.batches.val_batches(), False, f"epoch {epoch}/{self.epochs} val")
             if self.scheduler is not None:
                 self.scheduler.step()
 
@@ -115,7 +123,7 @@ class CaptionTrainer:
                        **{f"val/{k}": v for k, v in val_stats.items()}}
             evaluated = epoch % self.eval_every == 0 or epoch == self.epochs
             if evaluated:
-                hyps, refs, _ = generate_captions(self.model, self.loaders["val_refs"], self.vocab,
+                hyps, refs, _ = generate_captions(self.model, self.batches.val_ref_batches(), self.vocab,
                                                   self.device, beam_size=1,
                                                   max_batches=self.t.get("eval_max_batches"),
                                                   progress=self.t.get("progress", True))
@@ -149,19 +157,17 @@ class CaptionTrainer:
 
     # --------------------------------------------------------------- one epoch
 
-    def _run_epoch(self, loader, train: bool, desc: str) -> dict:
+    def _run_epoch(self, batches, train: bool, desc: str, total: int | None = None) -> dict:
         self.model.train(train)
         total_loss, correct, words = 0.0, 0, 0
-        bar = tqdm(loader, desc=desc, leave=False, disable=not self.t.get("progress", True))
+        bar = tqdm(batches, desc=desc, total=total, leave=False, disable=not self.t.get("progress", True))
         with torch.set_grad_enabled(train):
-            for i, (images, captions, _lengths) in enumerate(bar):
+            for i, (memory, captions) in enumerate(bar):
                 if self.max_batches and i >= self.max_batches:
                     break
-                images = images.to(self.device, non_blocking=True)
-                captions = captions.to(self.device, non_blocking=True)
                 inputs, targets = captions[:, :-1], captions[:, 1:]
                 with torch.autocast(self.device.type, enabled=self.use_amp):
-                    logits = self.model(images, inputs)
+                    logits = self.model.decoder(memory.float(), inputs)
                 loss = caption_loss(logits, targets, self.label_smoothing if train else 0.0)
                 if not torch.isfinite(loss):
                     raise FloatingPointError(f"Loss became {loss.item()} ({desc}). Try a lower learning rate.")

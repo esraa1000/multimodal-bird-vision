@@ -146,7 +146,8 @@ class TransformerCaptionDecoder(CaptionDecoder):
             raise ValueError(f"Sequence of {T} tokens is longer than max_len={self.max_len}")
         mem = self.memory_proj(memory) + self.memory_pos
         x = self.dropout(self.embed(tokens) * math.sqrt(self.d_model) + self.word_pos[:, :T])
-        causal = torch.triu(torch.full((T, T), float("-inf"), device=tokens.device), diagonal=1)
+        # True = may not attend (a future word); boolean like the padding mask.
+        causal = torch.triu(torch.ones(T, T, dtype=torch.bool, device=tokens.device), diagonal=1)
         x = self.layers(x, mem, tgt_mask=causal, tgt_key_padding_mask=tokens == PAD_ID,
                         tgt_is_causal=True)
         return self.out(x)
@@ -187,9 +188,15 @@ class CaptionModel(nn.Module):
         ``log p(caption) / length ** length_penalty`` (0 = raw probability, which prefers
         short captions).
         """
+        return self.generate_from_memory(self.encode(images), max_len, beam_size, length_penalty)
+
+    @torch.no_grad()
+    def generate_from_memory(self, memory: torch.Tensor, max_len: int = 34, beam_size: int = 1,
+                             length_penalty: float = 0.7) -> list[list[int]]:
+        """Same as :meth:`generate`, from encoder features already computed (``(B, h*w, C)``)."""
+        memory = memory.float()
         was_training = self.training
         self.eval()
-        memory = self.encode(images)
         try:
             if beam_size <= 1:
                 return self._greedy(memory, max_len)
