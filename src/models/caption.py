@@ -23,7 +23,6 @@ statistics do not change); only the decoder is trained.
 
 from __future__ import annotations
 
-import copy
 import math
 from abc import ABC, abstractmethod
 
@@ -32,9 +31,8 @@ from torch import nn
 from torch.nn import functional as F
 
 from src.models.base import Encoder
-from src.models.factory import build_classifier
+from src.models.factory import load_encoder as load_encoder
 from src.registry import MODELS
-from src.utils.paths import resolve_path
 
 PAD_ID, SOS_ID, EOS_ID = 0, 1, 2   # same ids as src.data.captions.Vocabulary
 
@@ -264,38 +262,6 @@ def _strip(ids: list[int]) -> list[int]:
 
 
 # ---------------------------------------------------------------------------------- building
-
-def load_encoder(encoder_cfg: dict) -> tuple[Encoder, dict, dict]:
-    """Build the visual encoder described by ``model.encoder``.
-
-    * ``checkpoint: path`` - the encoder of a Milestone 1 classifier checkpoint.
-    * otherwise ``name`` + ``params`` - a fresh encoder from the registry (e.g. timm with
-      ImageNet weights; EfficientNet-B0 was frozen in Milestone 1, so these are the same weights).
-
-    Returns ``(encoder, arch, data)``: ``arch`` rebuilds the same architecture without
-    downloading or reading the source checkpoint (stored in caption checkpoints), ``data`` is
-    the preprocessing the encoder was trained with (``{}`` if unknown).
-    """
-    encoder_cfg = dict(encoder_cfg or {})
-    path = encoder_cfg.get("checkpoint")
-    if path:
-        state = torch.load(resolve_path(path), map_location="cpu", weights_only=False)  # trusted file
-        model_cfg = copy.deepcopy(state["config"]["model"])
-        model_cfg["freeze_backbone"] = False
-        if "pretrained" in (model_cfg.get("params") or {}):
-            model_cfg["params"]["pretrained"] = False
-        classifier = build_classifier(model_cfg)
-        classifier.load_state_dict(state["model_state"])
-        arch = {"name": model_cfg["name"], "params": dict(model_cfg.get("params") or {})}
-        data = dict(state["config"].get("data") or {})
-        return classifier.encoder, arch, data
-
-    name = encoder_cfg.get("name", "timm_encoder")
-    params = dict(encoder_cfg.get("params") or {})
-    encoder = MODELS.build(name, **params)
-    arch = {"name": name, "params": {**params, **({"pretrained": False} if "pretrained" in params else {})}}
-    return encoder, arch, {}
-
 
 def build_caption_model(model_cfg: dict, vocab_size: int, img_size: int = 224,
                         encoder: Encoder | None = None) -> CaptionModel:

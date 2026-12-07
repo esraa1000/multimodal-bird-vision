@@ -34,6 +34,8 @@ from src.visualization.plots import plot_training_curves
 
 
 class Trainer:
+    selection_metric = "acc"
+
     def __init__(self, model: nn.Module, train_loader, val_loader, cfg, tracker: Tracker,
                  run_dir: str | Path, device: torch.device, loss_fn: nn.Module | None = None,
                  checkpoint_extra: dict | None = None):
@@ -63,10 +65,15 @@ class Trainer:
         self.max_batches = self.t.get("max_batches")
 
         self.history: list[dict] = []
-        self.best_acc = -1.0
+        self.best_score = -1.0 if self.selection_metric == "acc" else float("-inf")
         self.best_epoch = 0
         self.bad_epochs = 0          # epochs since the last improvement (early stopping)
         self.start_epoch = 1
+
+    @property
+    def best_acc(self) -> float:
+        """Previous classification API, including its initial sentinel."""
+        return self.best_score if self.best_epoch else -1.0
 
     # ------------------------------------------------------------------ public
 
@@ -119,15 +126,16 @@ class Trainer:
             self.tracker.log_metrics(metrics, step=epoch)
             self.history.append(metrics)
 
-            if val_stats["acc"] > self.best_acc:
-                self.best_acc, self.best_epoch, self.bad_epochs = val_stats["acc"], epoch, 0
+            score = val_stats[self.selection_metric]
+            if score > self.best_score:
+                self.best_score, self.best_epoch, self.bad_epochs = score, epoch, 0
                 self._save(self.run_dir / "best.pt", epoch, metrics, for_resume=False)
             else:
                 self.bad_epochs += 1
             self._save(self.run_dir / "last.pt", epoch, metrics, for_resume=True)
 
             if patience and self.bad_epochs >= patience:
-                print(f"[trainer] early stopping: val/acc has not improved for {patience} epochs")
+                print(f"[trainer] early stopping: val/{self.selection_metric} has not improved for {patience} epochs")
                 stopped_early = True
                 break
 
@@ -182,7 +190,8 @@ class Trainer:
     def _save(self, path: Path, epoch: int, metrics: dict, for_resume: bool) -> None:
         """``last.pt`` keeps optimizer/scheduler state to resume; ``best.pt`` keeps
         only what inference needs, so it is about 3x smaller to upload."""
-        extra = {**self.checkpoint_extra, "best_val_acc": self.best_acc, "best_epoch": self.best_epoch}
+        extra = {**self.checkpoint_extra, f"best_val_{self.selection_metric}": self.best_score,
+                 "best_epoch": self.best_epoch}
         if for_resume:
             extra.update(bad_epochs=self.bad_epochs, history=self.history,
                          scaler_state=self.scaler.state_dict())
@@ -197,7 +206,7 @@ class Trainer:
         state = load_checkpoint(path, self.model, self.optimizer, self.scheduler, map_location=self.device)
         extra = state.get("extra", {})
         self.start_epoch = int(state["epoch"]) + 1
-        self.best_acc = extra.get("best_val_acc", -1.0)
+        self.best_score = extra.get(f"best_val_{self.selection_metric}", self.best_score)
         self.best_epoch = extra.get("best_epoch", 0)
         self.bad_epochs = extra.get("bad_epochs", 0)
         self.history = list(extra.get("history", []))
@@ -213,13 +222,16 @@ class Trainer:
         for metrics in self.history:
             self.tracker.log_metrics(metrics, step=metrics["epoch"])
         print(f"[trainer] resumed from {path}: continuing at epoch {self.start_epoch} "
-              f"(best val/acc {self.best_acc:.4f} at epoch {self.best_epoch})")
+              f"(best val/{self.selection_metric} {self.best_score:.4f} at epoch {self.best_epoch})")
+
+    def _plot_curves(self) -> Path:
+        return plot_training_curves(self.history, self.run_dir / "training_curves.png")
 
     # ------------------------------------------------------------------- the end
 
     def _finish(self, stopped_early: bool, elapsed_s: float, n_params: int) -> dict:
         summary = {
-            "best/val_acc": self.best_acc,
+            f"best/val_{self.selection_metric}": self.best_score,
             "best/epoch": self.best_epoch,
             "epochs_trained": self.history[-1]["epoch"] if self.history else 0,
             "stopped_early": stopped_early,
@@ -229,7 +241,7 @@ class Trainer:
         self.tracker.log_summary(summary)
 
         if self.history:
-            curves = plot_training_curves(self.history, self.run_dir / "training_curves.png")
+            curves = self._plot_curves()
             self.tracker.log_figure(curves, name="training_curves")
 
         best = self.run_dir / "best.pt"

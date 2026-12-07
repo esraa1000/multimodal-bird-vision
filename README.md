@@ -12,8 +12,7 @@ The integrated Milestone 1 branch is `integration/milestone1`. It combines the
 data pipeline, EDA, scratch-CNN experiments, grid/random tuning, EfficientNet,
 VGG-style CNN, and ResNet-50 experiments while preserving the original branch
 histories. Classification training, evaluation, and prediction are implemented.
-Grad-CAM is available for classification; colorization and captioning remain
-Milestone 2 placeholders.
+Grad-CAM is available for classification. Milestone 2 adds colorization and captioning.
 
 ## Setup
 
@@ -187,6 +186,54 @@ is used, and hooks are removed after each call, including errors. Fully frozen
 encoders are supported. See the [labeled comparison and verification report](docs/gradcam_analysis.md)
 for all three trained models, correct/incorrect cases, limitations, and reproduction.
 
+## Colorization (Task 2.1)
+
+The U-Net reuses a Milestone 1 encoder and learns to predict the two Lab
+color channels from lightness. Both encoders start frozen. The input
+adapter converts Lab lightness to grayscale sRGB and applies the
+normalization used by the corresponding encoder. The decoder uses the
+encoder's intermediate feature maps as skip connections.
+
+The configs point to the two checkpoints used for Grad-CAM. If those paths
+are unavailable, get `scratch_residual_cnn.pt` and `efficientnet_b0_frozen_mlp.pt`
+from the team's `DL_Milestone1_Models/final/` folder and pass
+`model.encoder.checkpoint=/path/to/file.pt` when you start training.
+
+| Config | Encoder | Loss |
+|---|---|---|
+| `color_scratch.yaml` | Scratch residual CNN | Chroma L1 |
+| `color_transfer.yaml` | EfficientNet-B0 | Chroma L1 |
+| `color_scratch_perceptual.yaml` | Scratch residual CNN | Chroma L1 + 0.1 × perceptual |
+| `color_transfer_perceptual.yaml` | EfficientNet-B0 | Chroma L1 + 0.1 × perceptual |
+
+The perceptual term is the L1 distance between features of the reconstructed
+and original RGB image. It uses the first eight feature modules of a frozen
+ImageNet SqueezeNet 1.1, whose torchvision weights are downloaded on first use.
+
+```bash
+python -m src.cli train --config configs/color_smoke.yaml device=cuda
+python -m src.cli train --config configs/color_scratch.yaml device=cuda
+python -m src.cli train --config configs/color_transfer.yaml device=cuda
+python -m src.cli train --config configs/color_scratch_perceptual.yaml device=cuda
+python -m src.cli train --config configs/color_transfer_perceptual.yaml device=cuda
+python -m src.cli evaluate --config configs/color_scratch.yaml --ckpt outputs/<run>/best.pt --split test
+python -m src.cli predict --config configs/color_scratch.yaml --ckpt outputs/<run>/best.pt --image bird.jpg
+```
+
+Use the corresponding config for your chosen run. The full configs log to the
+team W&B project. Use `tracker.mode=offline` to log locally with W&B for later sync.
+Adjust `data.batch_size` to fit GPU memory. Resume from `last.pt` alongside
+`best.pt` with `--resume outputs/<run>/last.pt` and the original model, data and
+loss settings. Colorization checkpoints include the encoder and decoder.
+
+We select `best.pt` by mean validation PSNR. Evaluation reports mean per-image
+PSNR, SSIM and MAE on aligned RGB images in [0, 1]. Higher PSNR and SSIM and
+lower MAE indicate closer agreement with the original photo. Color is ambiguous
+from grayscale, so inspect the triplets as well. The test loader excludes the
+four originally grayscale photos, leaving 5,790 images. Evaluation saves
+`metrics.json`, `per_image.csv`, a fixed comparison grid and grids for the highest
+and lowest PSNR examples. Training saves curves and a validation grid.
+
 ## Hyperparameter tuning (grid vs. random search)
 
 Both searches tune `train.lr`, `train.weight_decay` and `model.dropout` on the scratch CNN with the
@@ -260,8 +307,8 @@ tracker:
   # notes: First baseline experiment
 ```
 
-Classification supports training, evaluation, and prediction; colorization and
-captioning are still placeholders. The debug task can check tracking. Task code uses
+Classification, colorization and captioning support training, evaluation and prediction.
+The debug task can check tracking. Task code uses
 the existing `Tracker` interface: `log_metrics`, `log_summary`, `log_artifact`,
 and `log_figure`. Figures appear as W&B images and downloadable artifacts.
 The `step` argument is recorded as the `trainer/step` chart axis, independently

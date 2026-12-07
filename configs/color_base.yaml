@@ -1,0 +1,32 @@
+defaults: [base.yaml, tracker_wandb.yaml]
+task: colorization
+
+tracker:
+  group: colorization
+  tags: [colorization, unet]
+
+model:
+  name: unet_colorizer
+  freeze_encoder: true
+  decoder_width: 128
+  backbone_lr_mult: 0.1
+
+data:
+  img_size: 224
+  batch_size: 32
+  num_workers: 3
+  eval_num_workers: 1
+  persistent_workers: true
+  augment: light
+
+train:
+  epochs: 30
+  lr: 3.0e-4
+  weight_decay: 0.01
+  warmup_epochs: 1
+  min_lr: 1.0e-5
+  grad_clip: 1.0
+  perceptual_weight: 0.0
+
+eval:
+  max_batches: null

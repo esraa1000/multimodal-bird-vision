@@ -1,0 +1,5 @@
+defaults: color_transfer.yaml
+run_name: color_efficientnet_perceptual
+
+train:
+  perceptual_weight: 0.1
