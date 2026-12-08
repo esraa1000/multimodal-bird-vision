@@ -33,6 +33,8 @@ class ColorizationTask(Task):
         cfg = self.cfg
         device = get_device(cfg.get("device", "auto"))
         resume = cfg.train.get("resume")
+        init = cfg.train.get("init_colorizer")
+        state = None
         if resume:
             resume = resolve_path(resume)
             state = self._read_checkpoint(resume)
@@ -46,13 +48,24 @@ class ColorizationTask(Task):
                 raise ValueError("Resume requires the checkpoint's original loss")
             arch = state["extra"]["encoder_arch"]
             encoder = MODELS.build(arch["name"], **arch["params"])
-            del state
+            state = None
+        elif init:
+            state = self._read_checkpoint(resolve_path(init))
+            saved = state["config"]
+            for key in ("img_size", "normalize", "split_file"):
+                if cfg.data[key] != saved["data"][key]:
+                    raise ValueError(f"Set data.{key} to match the starting colorizer")
+            arch = state["extra"]["encoder_arch"]
+            encoder = MODELS.build(arch["name"], **arch["params"])
         else:
             encoder, arch, data = load_encoder(cfg.model.encoder)
             for key in ("img_size", "normalize"):
                 if key in data and data[key] != cfg.data[key]:
                     raise ValueError(f"Set data.{key}={data[key]} to match the encoder checkpoint")
         model = build_colorizer(cfg.model, encoder, cfg.data.normalize)
+        if state is not None:
+            model.load_state_dict(state["model_state"])
+            del state
         loaders = build_colorization_dataloaders(cfg)
         trainer = ColorTrainer(model, loaders, cfg, tracker, run_dir, device, {"encoder_arch": arch})
         result = trainer.fit(resume_from=resume)

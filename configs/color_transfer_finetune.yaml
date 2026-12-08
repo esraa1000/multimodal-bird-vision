@@ -1,0 +1,13 @@
+defaults: color_transfer.yaml
+run_name: color_efficientnet_finetune
+
+model:
+  freeze_encoder: false
+  trainable_encoder_stages: [model.blocks.6, model.conv_head, model.bn2]
+
+train:
+  epochs: 10
+  lr: 1.0e-4
+  warmup_epochs: 0
+  min_lr: 0.0
+  early_stopping_patience: null

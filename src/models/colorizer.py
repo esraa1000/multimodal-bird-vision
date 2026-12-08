@@ -24,12 +24,19 @@ def grayscale_rgb(lightness: torch.Tensor) -> torch.Tensor:
 @MODELS.register("unet_colorizer")
 class UNetColorizer(nn.Module):
     def __init__(self, encoder: Encoder, normalize: str, freeze_encoder: bool = True,
-                 decoder_width: int = 128):
+                 decoder_width: int = 128, trainable_encoder_stages: list[str] | None = None):
         super().__init__()
         self.encoder = encoder
-        self.encoder_frozen = freeze_encoder
-        if freeze_encoder:
+        if freeze_encoder and trainable_encoder_stages:
+            raise ValueError("Set model.freeze_encoder=false to select trainable encoder stages")
+        self.encoder_eval = freeze_encoder or bool(trainable_encoder_stages)
+        if self.encoder_eval:
             self.encoder.requires_grad_(False).eval()
+        for name in trainable_encoder_stages or ():
+            stage = self.encoder.get_submodule(name)
+            if not any(True for _ in stage.parameters()):
+                raise ValueError(f"Encoder stage has no trainable weights: {name}")
+            stage.requires_grad_(True)
         mean, std = get_mean_std(normalize)
         self.register_buffer("mean", torch.tensor(mean).view(1, 3, 1, 1), persistent=False)
         self.register_buffer("std", torch.tensor(std).view(1, 3, 1, 1), persistent=False)
@@ -46,7 +53,8 @@ class UNetColorizer(nn.Module):
 
     def train(self, mode: bool = True) -> UNetColorizer:
         super().train(mode)
-        if self.encoder_frozen:
+        if self.encoder_eval:
+            # Evaluation mode fixes BatchNorm running statistics while allowing gradients.
             self.encoder.eval()
         return self
 

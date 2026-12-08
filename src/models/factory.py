@@ -50,7 +50,8 @@ def build_classifier(model_cfg: dict):
 def build_colorizer(model_cfg: dict, encoder, normalize: str):
     return MODELS.build(model_cfg["name"], encoder, normalize=normalize,
                         freeze_encoder=model_cfg.get("freeze_encoder", True),
-                        decoder_width=int(model_cfg.get("decoder_width", 128)))
+                        decoder_width=int(model_cfg.get("decoder_width", 128)),
+                        trainable_encoder_stages=model_cfg.get("trainable_encoder_stages"))
 
 
 def load_encoder(encoder_cfg: dict) -> tuple[Encoder, dict, dict]:

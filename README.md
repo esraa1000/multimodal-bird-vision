@@ -234,6 +234,20 @@ four originally grayscale photos, leaving 5,790 images. Evaluation saves
 `metrics.json`, `per_image.csv`, a fixed comparison grid and grids for the highest
 and lowest PSNR examples. Training saves curves and a validation grid.
 
+To compare last-stage fine-tuning with extra decoder training, run both commands
+from the same trained L1 colorizer checkpoint:
+
+```bash
+python -m src.cli train --config configs/color_scratch_finetune.yaml device=cuda train.init_colorizer=outputs/<baseline>/best.pt run_name=scratch_unfrozen
+python -m src.cli train --config configs/color_scratch_finetune.yaml device=cuda train.init_colorizer=outputs/<baseline>/best.pt run_name=scratch_frozen model.freeze_encoder=true model.trainable_encoder_stages=null
+```
+
+For EfficientNet, use `configs/color_transfer_finetune.yaml` and its matching L1
+checkpoint. `train.init_colorizer` restores the encoder and decoder weights and
+starts a fresh optimizer and schedule. Encoder BatchNorm running statistics are
+fixed in both conditions. Evaluate the starting and selected checkpoints with
+`evaluate --split val` on the same validation split.
+
 ## Hyperparameter tuning (grid vs. random search)
 
 Both searches tune `train.lr`, `train.weight_decay` and `model.dropout` on the scratch CNN with the
