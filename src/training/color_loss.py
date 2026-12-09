@@ -28,11 +28,12 @@ def lab_to_rgb_tensor(lightness: torch.Tensor, ab: torch.Tensor) -> torch.Tensor
 
 
 class ColorLoss(nn.Module):
-    def __init__(self, perceptual_weight: float = 0.0):
+    def __init__(self, perceptual_weight: float = 0.0, *, color_weighted_l1: bool = False):
         super().__init__()
         if perceptual_weight < 0:
             raise ValueError("train.perceptual_weight must be non-negative")
         self.weight = perceptual_weight
+        self.color_weighted_l1 = color_weighted_l1
         if self.weight:
             from torchvision.models import SqueezeNet1_1_Weights, squeezenet1_1
 
@@ -44,11 +45,20 @@ class ColorLoss(nn.Module):
 
     def forward(self, lightness, predicted_ab, target_ab):
         l1 = F.l1_loss(predicted_ab.float(), target_ab)
+        loss = l1
+        components = {"l1_ab": l1.detach()}
+        if self.color_weighted_l1:
+            # Chroma is normalized by 110. Cap the multiplier at 2 for C* >= 55.
+            chroma = target_ab.norm(dim=1)
+            weights = 1 + (chroma / 0.5).clamp(max=1)
+            pixel_error = (predicted_ab.float() - target_ab).abs().mean(dim=1)
+            loss = ((weights * pixel_error).sum(dim=(1, 2)) / weights.sum(dim=(1, 2))).mean()
+            components["weighted_l1_ab"] = loss.detach()
         if not self.weight:
-            return l1, {"l1_ab": l1.detach()}
+            return loss, components
         # Use the same feature network and color conversion on both images.
         with torch.no_grad():
             target = self.features((lab_to_rgb_tensor(lightness, target_ab) - self.mean) / self.std)
         predicted = self.features((lab_to_rgb_tensor(lightness, predicted_ab) - self.mean) / self.std)
         perceptual = F.l1_loss(predicted.float(), target.float())
-        return l1 + self.weight * perceptual, {"l1_ab": l1.detach(), "perceptual": perceptual.detach()}
+        return loss + self.weight * perceptual, {**components, "perceptual": perceptual.detach()}

@@ -17,6 +17,16 @@ from src.utils.checkpoint import save_checkpoint
 from src.utils.paths import PROJECT_ROOT
 
 
+def test_weighted_l1_gives_vivid_pixels_more_influence():
+    target = torch.tensor([[[[0.0, 0.6]], [[0.0, 0.0]]]])
+    prediction = (target + 0.25).requires_grad_()
+    loss, parts = ColorLoss(color_weighted_l1=True)(torch.zeros(1, 1, 1, 2), prediction, target)
+    gradient, = torch.autograd.grad(loss, prediction)
+    assert loss.item() == pytest.approx(0.25)
+    assert parts["l1_ab"].item() == pytest.approx(0.25)
+    torch.testing.assert_close(gradient[..., 1], 2 * gradient[..., 0])
+
+
 def test_perceptual_loss_matches_lab_conversion_and_backpropagates(monkeypatch):
     # A small deterministic feature extractor keeps tests independent of model downloads.
     import torchvision.models

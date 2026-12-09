@@ -15,7 +15,8 @@ class ColorTrainer(Trainer):
     selection_metric = "psnr"
 
     def __init__(self, model, loaders, cfg, tracker, run_dir, device, checkpoint_extra):
-        loss = ColorLoss(float(cfg.train.get("perceptual_weight", 0))).to(device).eval()
+        loss = ColorLoss(float(cfg.train.get("perceptual_weight", 0)),
+                         color_weighted_l1=cfg.train.get("color_weighted_l1", False)).to(device).eval()
         super().__init__(model, loaders["train"], loaders["val"], cfg, tracker, run_dir, device,
                          loss_fn=loss, checkpoint_extra=checkpoint_extra)
 

@@ -1,0 +1,64 @@
+seed: 42
+deterministic: false
+device: cuda
+run_name: scratch_weighted_l1
+paths:
+  data_dir: data
+  data_dir_colab: /content/data
+  data_dir_kaggle: /kaggle/working/data
+  output_dir: outputs/colorization_weighted_l1
+tracker:
+  name: wandb
+  project: multimodal-bird-vision
+  entity: deep_learning_birds
+  mode: online
+  group: colorization
+  tags:
+  - colorization
+  - unet
+data:
+  img_size: 224
+  batch_size: 32
+  num_workers: 3
+  val_fraction: 0.1
+  split_file: configs/data/split_seed42.json
+  eval_num_workers: 1
+  persistent_workers: true
+  augment: light
+  normalize: dataset
+train:
+  epochs: 30
+  lr: 0.0003
+  weight_decay: 0.01
+  optimizer: adamw
+  scheduler: cosine
+  warmup_epochs: 1
+  min_lr: 1.0e-05
+  label_smoothing: 0.0
+  amp: true
+  grad_clip: 1.0
+  early_stopping_patience: 8
+  max_batches: null
+  upload_checkpoint: false
+  progress: false
+  resume: null
+  perceptual_weight: 0.0
+  color_weighted_l1: true
+task: colorization
+model:
+  name: unet_colorizer
+  freeze_encoder: true
+  decoder_width: 128
+  backbone_lr_mult: 0.1
+  encoder:
+    checkpoint: outputs/gradcam_checkpoints/scratch/best.pt
+eval:
+  max_batches: null
+meta:
+  mode: train
+  git_commit: 5ac3f8c-dirty
+  environment: local
+  device: cuda
+  torch: 2.14.1+cu130
+  gpu: NVIDIA GeForce RTX 5060 Laptop GPU
+  gpu_memory_gb: 8.5

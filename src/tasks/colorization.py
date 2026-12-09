@@ -46,6 +46,8 @@ class ColorizationTask(Task):
                     raise ValueError(f"Resume requires the checkpoint's original {key} settings")
             if cfg.train.get("perceptual_weight", 0) != saved["train"].get("perceptual_weight", 0):
                 raise ValueError("Resume requires the checkpoint's original loss")
+            if cfg.train.get("color_weighted_l1", False) != saved["train"].get("color_weighted_l1", False):
+                raise ValueError("Resume requires the checkpoint's original color weighting")
             arch = state["extra"]["encoder_arch"]
             encoder = MODELS.build(arch["name"], **arch["params"])
             state = None

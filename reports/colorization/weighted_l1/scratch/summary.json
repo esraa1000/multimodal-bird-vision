@@ -1,0 +1,9 @@
+{
+  "best/val_psnr": 23.717863082885742,
+  "best/epoch": 24,
+  "epochs_trained": 30,
+  "stopped_early": false,
+  "model/params": 11573922,
+  "time/train_s": 1116.6,
+  "runtime_s": 1132.93
+}

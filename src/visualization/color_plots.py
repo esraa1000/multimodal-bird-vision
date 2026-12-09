@@ -22,7 +22,7 @@ def plot_color_curves(history, path):
     fig, axes = plt.subplots(1, 3, figsize=(12, 3.7))
     for split in ("train", "val"):
         axes[0].plot(epochs, [row[f"{split}/loss"] for row in history], label=f"{split} loss")
-        if f"{split}/perceptual" in history[0]:
+        if f"{split}/perceptual" in history[0] or f"{split}/weighted_l1_ab" in history[0]:
             axes[0].plot(epochs, [row[f"{split}/l1_ab"] for row in history], "--", label=f"{split} L1")
     axes[0].legend()
     axes[0].set_title("Colorization loss")
