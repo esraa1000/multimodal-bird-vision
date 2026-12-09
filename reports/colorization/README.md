@@ -1,6 +1,9 @@
 ﻿# Colorization trial results
 
-All scores here use the same 599 CUB validation images. Each checkpoint was selected by mean validation PSNR. The grids show each model's output for the same grayscale inputs.
+The trial comparisons below use the same 599 CUB validation images. Each checkpoint was selected by mean validation PSNR. The grids show each model's output for the same grayscale inputs.
+
+See the [final test handoff](final_test/README.md) for both selected checkpoints,
+the results table on 5,790 held-out photos, and the final figures.
 
 - [Perceptual weight comparison](perceptual_weight/comparison.csv) and [metric chart](perceptual_weight/validation_comparison.png). Open the [scratch CNN grid](perceptual_weight/scratch_matched_examples.png) or [EfficientNet-B0 grid](perceptual_weight/efficientnet_matched_examples.png).
 - [Last-stage fine-tuning comparison](finetuning/comparison.csv) and [PSNR curves](finetuning/validation_psnr.png). Open the [scratch CNN grid](finetuning/scratch_matched_examples.png) or [EfficientNet-B0 grid](finetuning/efficientnet_matched_examples.png).

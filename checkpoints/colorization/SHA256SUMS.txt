@@ -1,0 +1,2 @@
+a96cf4acb9f40e0d179cfd5a0c93d8387ba1b252fdef0ed1f07a38209f198021  efficientnet_perceptual_002.pt
+6ebf37d02e2070d5646161b24b41dd65a9a5b3b854bed14f7b985d4d3ccee4ea  scratch_perceptual_002.pt

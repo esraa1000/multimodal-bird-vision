@@ -1,0 +1,47 @@
+{
+  "efficientnet_minus_scratch": [
+    0.5044043168708656,
+    0.003476380107728105,
+    -0.003520094217259649
+  ],
+  "metric_order": [
+    "psnr",
+    "ssim",
+    "mae"
+  ],
+  "efficientnet_higher_psnr": 3643,
+  "scratch_higher_psnr": 2147,
+  "tied_psnr": 0,
+  "examples": [
+    {
+      "file_name": "Black_Footed_Albatross_0001_796111.jpg",
+      "scratch_psnr": 36.164833068847656,
+      "efficientnet_psnr": 30.520233154296875
+    },
+    {
+      "file_name": "Rufous_Hummingbird_0071_59505.jpg",
+      "scratch_psnr": 25.228788375854492,
+      "efficientnet_psnr": 26.499692916870117
+    },
+    {
+      "file_name": "Bank_Swallow_0032_129491.jpg",
+      "scratch_psnr": 21.315860748291016,
+      "efficientnet_psnr": 23.60033416748047
+    },
+    {
+      "file_name": "Common_Yellowthroat_0125_190902.jpg",
+      "scratch_psnr": 21.748380661010742,
+      "efficientnet_psnr": 21.754440307617188
+    },
+    {
+      "file_name": "Red_Legged_Kittiwake_0015_73792.jpg",
+      "scratch_psnr": 17.69527244567871,
+      "efficientnet_psnr": 30.701330184936523
+    },
+    {
+      "file_name": "Sooty_Albatross_0067_796376.jpg",
+      "scratch_psnr": 33.478973388671875,
+      "efficientnet_psnr": 24.941802978515625
+    }
+  ]
+}
