@@ -248,6 +248,24 @@ starts a fresh optimizer and schedule. Encoder BatchNorm running statistics are
 fixed in both conditions. Evaluate the starting and selected checkpoints with
 `evaluate --split val` on the same validation split.
 
+## Captioning (Task 2.2)
+
+A frozen Milestone 1 encoder feeds an autoregressive decoder: an LSTM, an LSTM
+with attention, or a Transformer. Results and limitations are in
+[docs/captioning_results.md](docs/captioning_results.md).
+
+```bash
+python -m src.cli train    --config configs/caption_lstm_attention.yaml
+python -m src.cli evaluate --config configs/caption_lstm_attention.yaml --ckpt <run>/best.pt --split test
+python -m src.cli predict  --config configs/caption_lstm_attention.yaml --ckpt <run>/best.pt --image bird.jpg --attention
+python scripts/compare_captioning.py
+```
+
+`--attention` also saves where the model looked for each word (attention LSTM
+only). The `*_scratch` configs need the Milestone 1 scratch checkpoint: pass
+`model.encoder.checkpoint=/path/to/scratch_residual_cnn.pt`. Add
+`tracker.name=local` to train without Weights & Biases.
+
 ## Hyperparameter tuning (grid vs. random search)
 
 Both searches tune `train.lr`, `train.weight_decay` and `model.dropout` on the scratch CNN with the

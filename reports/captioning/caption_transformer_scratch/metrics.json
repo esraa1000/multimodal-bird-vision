@@ -1,0 +1,15 @@
+{
+  "split": "test",
+  "checkpoint": "outputs\\caption_transformer_scratch_20261214-034318\\best.pt",
+  "beam_size": 3,
+  "length_penalty": 0.7,
+  "images": 5794,
+  "bleu1": 0.9166786422556261,
+  "bleu2": 0.832344321883829,
+  "bleu3": 0.748015810876064,
+  "bleu4": 0.6667880276477767,
+  "rouge_l": 0.7487083357696585,
+  "cider": 0.7572580340389767,
+  "mean_length": 12.010010355540214,
+  "distinct_words": 39
+}
