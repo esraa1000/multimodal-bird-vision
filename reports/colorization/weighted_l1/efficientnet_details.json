@@ -1,0 +1,46 @@
+{
+  "pixels": {
+    "vivid": 1024885,
+    "neutral": 12174470
+  },
+  "images_improved_psnr_over_l1": 285,
+  "images_worse_psnr_than_l1": 314,
+  "grid_images": [
+    {
+      "name": "Acadian_Flycatcher_0054_29113.jpg",
+      "l1": 19.159446716308594,
+      "perceptual_002": 19.21463394165039,
+      "weighted_l1": 19.66322135925293
+    },
+    {
+      "name": "Forsters_Tern_0089_152372.jpg",
+      "l1": 27.05906105041504,
+      "perceptual_002": 27.19963836669922,
+      "weighted_l1": 27.088422775268555
+    },
+    {
+      "name": "Pied_Kingfisher_0011_72143.jpg",
+      "l1": 29.931434631347656,
+      "perceptual_002": 30.786190032958984,
+      "weighted_l1": 29.79511070251465
+    },
+    {
+      "name": "Yellow_Warbler_0095_176202.jpg",
+      "l1": 18.644746780395508,
+      "perceptual_002": 18.84081268310547,
+      "weighted_l1": 20.07032012939453
+    },
+    {
+      "name": "American_Goldfinch_0014_32154.jpg",
+      "l1": 21.360977172851562,
+      "perceptual_002": 20.942401885986328,
+      "weighted_l1": 23.763240814208984
+    },
+    {
+      "name": "Common_Raven_0095_101831.jpg",
+      "l1": 31.38472557067871,
+      "perceptual_002": 29.158798217773438,
+      "weighted_l1": 26.997346878051758
+    }
+  ]
+}

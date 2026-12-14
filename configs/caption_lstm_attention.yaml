@@ -1,0 +1,17 @@
+# Show, Attend and Tell (Xu et al., 2015): at every word the LSTM attends over the 7x7 = 49
+# EfficientNet-B0 positions, so it can look at the head when it says "crown" or "beak".
+defaults: caption_base.yaml
+run_name: caption_lstm_attention
+
+tracker:
+  tags: [caption, lstm, attention, efficientnet_b0]
+
+model:
+  decoder:
+    name: lstm_decoder
+    params:
+      embed_dim: 256
+      hidden_dim: 512
+      attention: true
+      attn_dim: 256
+      dropout: 0.5

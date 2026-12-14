@@ -1,0 +1,19 @@
+defaults: color_scratch.yaml
+run_name: color_smoke
+
+tracker:
+  name: local
+
+data:
+  batch_size: 4
+  num_workers: 0
+  eval_num_workers: 0
+
+train:
+  epochs: 1
+  warmup_epochs: 0
+  max_batches: 2
+  upload_checkpoint: false
+
+eval:
+  max_batches: 2

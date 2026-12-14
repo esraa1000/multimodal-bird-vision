@@ -1,0 +1,23 @@
+# Transformer decoder (Vaswani et al., 2017): masked self-attention over the words written so far
+# and cross-attention over the 49 image positions.
+defaults: caption_base.yaml
+run_name: caption_transformer
+
+tracker:
+  tags: [caption, transformer, efficientnet_b0]
+
+model:
+  decoder:
+    name: transformer_decoder
+    params:
+      d_model: 512
+      num_heads: 8
+      num_layers: 3
+      ff_dim: 2048
+      dropout: 0.3
+      max_len: 64
+
+train:
+  lr: 2.0e-4
+  warmup_epochs: 2
+  grad_clip: 1.0

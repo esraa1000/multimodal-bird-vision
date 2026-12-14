@@ -1,0 +1,9 @@
+defaults: color_base.yaml
+run_name: color_efficientnet_l1
+
+model:
+  encoder:
+    checkpoint: outputs/gradcam_checkpoints/efficientnet/best.pt
+
+data:
+  normalize: imagenet
