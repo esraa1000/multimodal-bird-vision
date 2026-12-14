@@ -1,0 +1,15 @@
+{
+  "split": "test",
+  "checkpoint": "outputs\\caption_lstm_attention_20261214-025737\\best.pt",
+  "beam_size": 3,
+  "length_penalty": 0.7,
+  "images": 5794,
+  "bleu1": 0.920426343800657,
+  "bleu2": 0.8401772491030445,
+  "bleu3": 0.7590480207368729,
+  "bleu4": 0.6822735684943859,
+  "rouge_l": 0.7580662562180057,
+  "cider": 0.8406853906511744,
+  "mean_length": 12.031239212978944,
+  "distinct_words": 55
+}

@@ -23,7 +23,6 @@ statistics do not change); only the decoder is trained.
 
 from __future__ import annotations
 
-import math
 from abc import ABC, abstractmethod
 
 import torch
@@ -132,6 +131,10 @@ class TransformerCaptionDecoder(CaptionDecoder):
         self.word_pos = nn.Parameter(torch.zeros(1, max_len, d_model))
         nn.init.normal_(self.memory_pos, std=0.02)
         nn.init.normal_(self.word_pos, std=0.02)
+        # Words start at the same scale as their positions, or word order is drowned out.
+        nn.init.normal_(self.embed.weight, std=0.02)
+        with torch.no_grad():
+            self.embed.weight[PAD_ID].zero_()
         layer = nn.TransformerDecoderLayer(d_model, num_heads, ff_dim, dropout,
                                            batch_first=True, norm_first=True)
         self.layers = nn.TransformerDecoder(layer, num_layers, norm=nn.LayerNorm(d_model))
@@ -143,7 +146,7 @@ class TransformerCaptionDecoder(CaptionDecoder):
         if T > self.max_len:
             raise ValueError(f"Sequence of {T} tokens is longer than max_len={self.max_len}")
         mem = self.memory_proj(memory) + self.memory_pos
-        x = self.dropout(self.embed(tokens) * math.sqrt(self.d_model) + self.word_pos[:, :T])
+        x = self.dropout(self.embed(tokens) + self.word_pos[:, :T])
         # True = may not attend (a future word); boolean like the padding mask.
         causal = torch.triu(torch.ones(T, T, dtype=torch.bool, device=tokens.device), diagonal=1)
         x = self.layers(x, mem, tgt_mask=causal, tgt_key_padding_mask=tokens == PAD_ID,
