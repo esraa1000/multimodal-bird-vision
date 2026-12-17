@@ -114,8 +114,10 @@ def cmd_evaluate(args: argparse.Namespace) -> None:
 def cmd_predict(args: argparse.Namespace) -> None:
     cfg = _load(args)
     seed_everything(cfg.get("seed", 42))
-    if not (args.gradcam or args.attention) and (args.gradcam_class is not None or args.output_dir is not None):
-        raise SystemExit("--gradcam-class and --output-dir require --gradcam or --attention")
+    if args.gradcam_class is not None and not args.gradcam:
+        raise SystemExit("--gradcam-class requires --gradcam")
+    if args.output_dir is not None and not (args.gradcam or args.attention or cfg.task == "colorization"):
+        raise SystemExit("--output-dir requires --gradcam, --attention, or the colorization task")
     options = {"gradcam": args.gradcam, "gradcam_class": args.gradcam_class,
                "output_dir": args.output_dir, "label": args.label}
     if args.beam_size is not None:
@@ -171,7 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gradcam", action="store_true", help="also save a Grad-CAM heatmap")
     p.add_argument("--gradcam-class", type=int, help="explain this class id; defaults to the predicted class")
     p.add_argument("--label", type=int, help="known true class id, to mark the prediction correct or incorrect")
-    p.add_argument("--output-dir", help="parent folder for a unique Grad-CAM output directory")
+    p.add_argument("--output-dir", help="parent folder for Grad-CAM, attention, or colorization outputs")
     p.add_argument("--beam-size", type=int, help="caption task: beam width (1 = greedy); default eval.beam_size")
     p.add_argument("--attention", action="store_true",
                    help="caption task: save the attention map of each generated word (attention decoders)")

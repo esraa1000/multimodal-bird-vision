@@ -1,0 +1,7 @@
+﻿2026-12-09 01:38:10 Training scratch_weighted_l1 from Milestone 1 encoder
+2026-12-09 01:57:24 Evaluating scratch_weighted_l1 on validation
+2026-12-09 01:58:29 Finished scratch_weighted_l1
+2026-12-09 01:58:29 Training efficientnet_weighted_l1 from Milestone 1 encoder
+2026-12-09 02:16:45 Evaluating efficientnet_weighted_l1 on validation
+2026-12-09 02:17:32 Finished efficientnet_weighted_l1
+2026-12-09 02:17:32 Completed both GPU runs and validation evaluations

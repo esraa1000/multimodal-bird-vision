@@ -1,0 +1,5 @@
+defaults: color_scratch.yaml
+run_name: color_scratch_perceptual
+
+train:
+  perceptual_weight: 0.1

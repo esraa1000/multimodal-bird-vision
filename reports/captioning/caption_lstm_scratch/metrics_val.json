@@ -1,0 +1,15 @@
+{
+  "split": "val",
+  "checkpoint": "outputs\\caption_lstm_scratch_20261214-031257\\best.pt",
+  "beam_size": 3,
+  "length_penalty": 0.7,
+  "images": 599,
+  "bleu1": 0.9147308387814717,
+  "bleu2": 0.8267286253993043,
+  "bleu3": 0.738680706929053,
+  "bleu4": 0.6533095076110373,
+  "rouge_l": 0.7378752013154527,
+  "cider": 0.7003059104712324,
+  "mean_length": 12.001669449081803,
+  "distinct_words": 32
+}
