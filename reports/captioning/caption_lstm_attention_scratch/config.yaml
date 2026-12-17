@@ -1,0 +1,77 @@
+seed: 42
+deterministic: false
+device: auto
+run_name: caption_lstm_attention_scratch
+paths:
+  data_dir: data
+  data_dir_colab: /content/data
+  data_dir_kaggle: /kaggle/working/data
+  output_dir: outputs
+tracker:
+  name: local
+  project: multimodal-bird-vision
+  entity: deep_learning_birds
+  mode: online
+  tags:
+  - caption
+  - lstm
+  - attention
+  - scratch
+data:
+  img_size: 224
+  batch_size: 64
+  num_workers: 2
+  val_fraction: 0.1
+  split_file: configs/data/split_seed42.json
+  normalize: dataset
+  augment: none
+  cache_features: true
+  all_captions: true
+  vocab_file: configs/data/vocab.json
+train:
+  epochs: 15
+  lr: 0.0004
+  weight_decay: 0.01
+  optimizer: adamw
+  scheduler: cosine
+  warmup_epochs: 1
+  min_lr: 1.0e-05
+  label_smoothing: 0.1
+  amp: true
+  grad_clip: 5.0
+  early_stopping_patience: 4
+  max_batches: null
+  upload_checkpoint: true
+  progress: false
+  resume: null
+  eval_every: 1
+  eval_max_batches: null
+  select_metric: val/cider
+task: caption
+model:
+  encoder:
+    checkpoint: outputs/m1_checkpoints/scratch_residual_cnn.pt
+    name: timm_encoder
+    params:
+      backbone: efficientnet_b0
+      pretrained: true
+  decoder:
+    name: lstm_decoder
+    params:
+      embed_dim: 256
+      hidden_dim: 512
+      attention: true
+      attn_dim: 256
+      dropout: 0.5
+eval:
+  beam_size: 3
+  length_penalty: 0.7
+  max_batches: null
+meta:
+  mode: train
+  git_commit: 9ab58eb-dirty
+  environment: local
+  device: cuda
+  torch: 2.14.1+cu130
+  gpu: NVIDIA GeForce RTX 3050 6GB Laptop GPU
+  gpu_memory_gb: 6.4

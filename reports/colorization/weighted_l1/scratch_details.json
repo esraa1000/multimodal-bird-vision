@@ -1,0 +1,46 @@
+{
+  "pixels": {
+    "vivid": 1024885,
+    "neutral": 12174470
+  },
+  "images_improved_psnr_over_l1": 301,
+  "images_worse_psnr_than_l1": 298,
+  "grid_images": [
+    {
+      "name": "Acadian_Flycatcher_0054_29113.jpg",
+      "l1": 17.218727111816406,
+      "perceptual_002": 17.008703231811523,
+      "weighted_l1": 16.94994354248047
+    },
+    {
+      "name": "Forsters_Tern_0089_152372.jpg",
+      "l1": 27.46173095703125,
+      "perceptual_002": 27.208541870117188,
+      "weighted_l1": 27.655160903930664
+    },
+    {
+      "name": "Pied_Kingfisher_0011_72143.jpg",
+      "l1": 29.97524070739746,
+      "perceptual_002": 29.47134017944336,
+      "weighted_l1": 28.8780517578125
+    },
+    {
+      "name": "Yellow_Warbler_0095_176202.jpg",
+      "l1": 16.96428680419922,
+      "perceptual_002": 16.762840270996094,
+      "weighted_l1": 16.816516876220703
+    },
+    {
+      "name": "Bank_Swallow_0068_129806.jpg",
+      "l1": 23.055925369262695,
+      "perceptual_002": 27.06066131591797,
+      "weighted_l1": 29.30116844177246
+    },
+    {
+      "name": "Elegant_Tern_0050_150521.jpg",
+      "l1": 30.12150001525879,
+      "perceptual_002": 24.952533721923828,
+      "weighted_l1": 24.55294418334961
+    }
+  ]
+}

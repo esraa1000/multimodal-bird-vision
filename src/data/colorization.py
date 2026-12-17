@@ -56,8 +56,8 @@ def rgb_to_lab_tensors(image: Image.Image) -> tuple[torch.Tensor, torch.Tensor]:
     """
     from skimage import color   # imported here so the classification code does not need it
 
-    lab = color.rgb2lab(np.asarray(image.convert("RGB")))             # (H, W, 3) float64
-    lab = torch.from_numpy(lab).float().permute(2, 0, 1)             # (3, H, W)
+    rgb = np.asarray(image.convert("RGB"), dtype=np.float32) / 255
+    lab = torch.from_numpy(color.rgb2lab(rgb)).permute(2, 0, 1)       # (3, H, W), float32
     return (lab[:1] - L_CENTER) / L_SCALE, lab[1:] / AB_SCALE
 
 
@@ -157,12 +157,18 @@ def build_colorization_dataloaders(cfg) -> dict[str, DataLoader]:
     }
 
     generator = torch.Generator().manual_seed(cfg.get("seed", 42))
+    workers = int(d.get("num_workers", 2))
+    # Windows spawns a full Python process per worker. Keep the validation
+    # and test loaders smaller because their workers can coexist with train.
+    eval_workers = int(d.get("eval_num_workers", workers))
     return {
         name: DataLoader(
             ds,
             batch_size=d.get("batch_size", 64),
             shuffle=(name == "train"),
-            num_workers=d.get("num_workers", 2),
+            num_workers=workers if name == "train" else eval_workers,
+            persistent_workers=bool(d.get("persistent_workers", False)
+                                    and (workers if name == "train" else eval_workers)),
             worker_init_fn=seed_worker,
             generator=generator,
             pin_memory=torch.cuda.is_available(),

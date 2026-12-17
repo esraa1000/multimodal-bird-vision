@@ -1,0 +1,15 @@
+{
+  "split": "val",
+  "checkpoint": "outputs\\caption_transformer_20261214-033045\\best.pt",
+  "beam_size": 3,
+  "length_penalty": 0.7,
+  "images": 599,
+  "bleu1": 0.921217173822426,
+  "bleu2": 0.8356093378412026,
+  "bleu3": 0.7492013585589659,
+  "bleu4": 0.6665030326784156,
+  "rouge_l": 0.7477795222689799,
+  "cider": 0.7870889673951367,
+  "mean_length": 12.015025041736227,
+  "distinct_words": 39
+}

@@ -1,0 +1,10 @@
+{
+  "best/val_cider": 0.7156797456142242,
+  "best/epoch": 12,
+  "epochs_trained": 15,
+  "stopped_early": false,
+  "model/params": 18867795,
+  "model/trainable_params": 14860247,
+  "time/train_s": 595.1,
+  "runtime_s": 672.62
+}

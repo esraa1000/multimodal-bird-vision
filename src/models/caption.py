@@ -23,8 +23,6 @@ statistics do not change); only the decoder is trained.
 
 from __future__ import annotations
 
-import copy
-import math
 from abc import ABC, abstractmethod
 
 import torch
@@ -32,9 +30,8 @@ from torch import nn
 from torch.nn import functional as F
 
 from src.models.base import Encoder
-from src.models.factory import build_classifier
+from src.models.factory import load_encoder as load_encoder
 from src.registry import MODELS
-from src.utils.paths import resolve_path
 
 PAD_ID, SOS_ID, EOS_ID = 0, 1, 2   # same ids as src.data.captions.Vocabulary
 
@@ -134,6 +131,10 @@ class TransformerCaptionDecoder(CaptionDecoder):
         self.word_pos = nn.Parameter(torch.zeros(1, max_len, d_model))
         nn.init.normal_(self.memory_pos, std=0.02)
         nn.init.normal_(self.word_pos, std=0.02)
+        # Words start at the same scale as their positions, or word order is drowned out.
+        nn.init.normal_(self.embed.weight, std=0.02)
+        with torch.no_grad():
+            self.embed.weight[PAD_ID].zero_()
         layer = nn.TransformerDecoderLayer(d_model, num_heads, ff_dim, dropout,
                                            batch_first=True, norm_first=True)
         self.layers = nn.TransformerDecoder(layer, num_layers, norm=nn.LayerNorm(d_model))
@@ -145,7 +146,7 @@ class TransformerCaptionDecoder(CaptionDecoder):
         if T > self.max_len:
             raise ValueError(f"Sequence of {T} tokens is longer than max_len={self.max_len}")
         mem = self.memory_proj(memory) + self.memory_pos
-        x = self.dropout(self.embed(tokens) * math.sqrt(self.d_model) + self.word_pos[:, :T])
+        x = self.dropout(self.embed(tokens) + self.word_pos[:, :T])
         # True = may not attend (a future word); boolean like the padding mask.
         causal = torch.triu(torch.ones(T, T, dtype=torch.bool, device=tokens.device), diagonal=1)
         x = self.layers(x, mem, tgt_mask=causal, tgt_key_padding_mask=tokens == PAD_ID,
@@ -264,38 +265,6 @@ def _strip(ids: list[int]) -> list[int]:
 
 
 # ---------------------------------------------------------------------------------- building
-
-def load_encoder(encoder_cfg: dict) -> tuple[Encoder, dict, dict]:
-    """Build the visual encoder described by ``model.encoder``.
-
-    * ``checkpoint: path`` - the encoder of a Milestone 1 classifier checkpoint.
-    * otherwise ``name`` + ``params`` - a fresh encoder from the registry (e.g. timm with
-      ImageNet weights; EfficientNet-B0 was frozen in Milestone 1, so these are the same weights).
-
-    Returns ``(encoder, arch, data)``: ``arch`` rebuilds the same architecture without
-    downloading or reading the source checkpoint (stored in caption checkpoints), ``data`` is
-    the preprocessing the encoder was trained with (``{}`` if unknown).
-    """
-    encoder_cfg = dict(encoder_cfg or {})
-    path = encoder_cfg.get("checkpoint")
-    if path:
-        state = torch.load(resolve_path(path), map_location="cpu", weights_only=False)  # trusted file
-        model_cfg = copy.deepcopy(state["config"]["model"])
-        model_cfg["freeze_backbone"] = False
-        if "pretrained" in (model_cfg.get("params") or {}):
-            model_cfg["params"]["pretrained"] = False
-        classifier = build_classifier(model_cfg)
-        classifier.load_state_dict(state["model_state"])
-        arch = {"name": model_cfg["name"], "params": dict(model_cfg.get("params") or {})}
-        data = dict(state["config"].get("data") or {})
-        return classifier.encoder, arch, data
-
-    name = encoder_cfg.get("name", "timm_encoder")
-    params = dict(encoder_cfg.get("params") or {})
-    encoder = MODELS.build(name, **params)
-    arch = {"name": name, "params": {**params, **({"pretrained": False} if "pretrained" in params else {})}}
-    return encoder, arch, {}
-
 
 def build_caption_model(model_cfg: dict, vocab_size: int, img_size: int = 224,
                         encoder: Encoder | None = None) -> CaptionModel:
