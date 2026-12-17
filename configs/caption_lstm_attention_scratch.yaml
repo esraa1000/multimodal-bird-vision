@@ -1,0 +1,15 @@
+# The attention LSTM on the encoder trained from scratch in Milestone 1 (residual CNN,
+# 512 channels at 14x14 = 196 positions). Image size and normalization come from the checkpoint.
+# Download scratch_residual_cnn.pt from Drive (DL_Milestone1_Models/final/) to the path below.
+defaults: caption_lstm_attention.yaml
+run_name: caption_lstm_attention_scratch
+
+tracker:
+  tags: [caption, lstm, attention, scratch]
+
+model:
+  encoder:
+    checkpoint: checkpoints/final_scratch/best.pt
+
+data:
+  normalize: dataset

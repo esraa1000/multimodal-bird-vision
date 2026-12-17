@@ -1,151 +1,257 @@
-# multimodal-bird-vision
+# Multimodal Bird Vision
 
-Multimodal deep learning on **CUB-200-2011** with captions: one CNN encoder, three tasks.
+Deep learning on bird photos from **CUB-200-2011**: one image encoder, three tasks.
 
-1. **Classification**: 200 bird species (encoder trained from scratch and with transfer learning), Milestone 1
-2. **Colorization**: grayscale to color using the encoder as backbone, Milestone 2
-3. **Captioning**: frozen encoder plus a sequence decoder, Milestone 2
+| Task | What it does | Milestone |
+|---|---|---|
+| **Classification** | Names the species (200 classes) | 1 |
+| **Colorization** | Turns a grayscale photo back into color | 2 |
+| **Captioning** | Writes a sentence describing the bird | 2 |
 
-CSE488 course project.
+Each task can use an encoder **trained from scratch** or a **pretrained** one (EfficientNet-B0, ResNet-50).
+CSE488 Deep Learning course project, Ain Shams University.
 
-## Setup
+**Contents:** [Results](#results) · [Quick start](#quick-start) · [Commands](#commands) ·
+[Tasks](#tasks) · [Experiment tracking](#experiment-tracking) · [Repository layout](#repository-layout) ·
+[Contributing](#contributing)
+
+---
+
+## Results
+
+All numbers are on the official CUB-200-2011 test set. Models were chosen on the validation split.
+
+**Classification** (5,794 images)
+
+| Model | Top-1 accuracy | Top-5 accuracy | Macro-F1 |
+|---|---:|---:|---:|
+| **EfficientNet-B0** (frozen, MLP head) | **78.62%** | **95.18%** | **78.63%** |
+| ResNet-50 (frozen) | 69.64% | 91.70% | 69.53% |
+| Scratch residual CNN | 62.24% | 84.60% | 61.91% |
+
+**Colorization** (5,790 color images)
+
+| Model | PSNR (dB) ↑ | SSIM ↑ | RGB MAE ↓ |
+|---|---:|---:|---:|
+| **EfficientNet-B0 + U-Net** | **24.22** | **0.931** | **0.045** |
+| Scratch CNN + U-Net | 23.71 | 0.928 | 0.049 |
+| DDColor (published, not trained on CUB) | 22.72 | 0.918 | 0.053 |
+
+**Captioning** (5,794 images, 10 human captions each)
+
+| Model | BLEU-4 | ROUGE-L | CIDEr-D |
+|---|---:|---:|---:|
+| **EfficientNet-B0 + LSTM with attention** | **0.682** | **0.758** | **0.841** |
+| EfficientNet-B0 + Transformer | 0.680 | 0.757 | 0.817 |
+| EfficientNet-B0 + LSTM | 0.678 | 0.755 | 0.795 |
+| BLIP (published, not trained on CUB) | 0.075 | 0.323 | 0.034 |
+
+More detail: [captioning results](docs/captioning_results.md) ·
+[colorization results](reports/colorization/final_test/README.md) ·
+[benchmarks against published models](reports/benchmarks/README.md) ·
+[ResNet-50 experiments](docs/resnet50_experiments.md) · [Grad-CAM analysis](docs/gradcam_analysis.md)
+
+---
+
+## Quick start
+
+**1. Install** (Python 3.10+). For GPU training, install the CUDA build of PyTorch first
+([instructions](https://pytorch.org/get-started/locally/)).
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate    Linux/macOS: source .venv/bin/activate
+.venv\Scripts\activate           # Windows
+source .venv/bin/activate        # Linux / macOS
 pip install -r requirements.txt
 ```
 
-For a CUDA build of PyTorch, follow https://pytorch.org/get-started/locally/ first, then install the rest.
-
-Check that everything works with a few-second run on random data:
+**2. Check the install** with a few-second run on random data:
 
 ```bash
 python -m src.cli train --config configs/debug.yaml
 ```
 
-## Data
+**3. Download the data** (once, from Hugging Face; cached in `data/cub/`):
 
 ```bash
 python -m src.cli prepare-data
 ```
 
-This downloads `Multimodal-Fatima/CUB_train` and `CUB_test` from Hugging Face once and caches them under `data/cub/`. The data folder is chosen per environment from `paths` in `configs/base.yaml`, which has separate settings for local, Colab, and Kaggle.
+The data folder is chosen automatically for local, Colab and Kaggle runs (`paths` in `configs/base.yaml`).
 
-## Usage
-
-```bash
-python -m src.cli list                                                     # registered tasks / models / trackers
-python -m src.cli train    --config configs/cls_scratch.yaml
-python -m src.cli train    --config configs/cls_scratch.yaml train.lr=1e-3 train.epochs=5   # override any key
-python -m src.cli evaluate --config configs/cls_scratch.yaml --ckpt outputs/<run>/best.pt --split test
-python -m src.cli predict  --config configs/cls_scratch.yaml --ckpt outputs/<run>/best.pt --image bird.jpg --gradcam
-```
-
-Each run writes to `outputs/<run_name>_<timestamp>/`:
-`config.yaml` (the resolved config plus git commit and hardware), `metrics.jsonl`, `summary.json`, and checkpoints.
-
-## Weights & Biases tracking
-
-The W&B tracker records configuration, metrics, summaries, checkpoint artifacts,
-and figures. It also keeps the local JSON/YAML records described above. The
-default tracker remains `local`; W&B is loaded only when selected.
-
-First try the debug task offline (no login or upload):
+**4. Train something small** on the real data (a minute or two, CPU is fine):
 
 ```bash
-python -m src.cli train --config configs/debug_wandb.yaml
+python -m src.cli train --config configs/cls_smoke.yaml
 ```
 
-For online tracking, authenticate in your terminal, then select online mode:
+---
+
+## Commands
+
+Everything runs through one command line tool. Choose the task and model with a config file.
 
 ```bash
-wandb login
-python -m src.cli train --config configs/debug_wandb.yaml tracker.mode=online
+python -m src.cli train    --config <config.yaml>
+python -m src.cli evaluate --config <config.yaml> --ckpt <run>/best.pt --split test
+python -m src.cli predict  --config <config.yaml> --ckpt <run>/best.pt --image bird.jpg
+python -m src.cli list                      # available tasks, models and trackers
 ```
 
-For a team workspace, append `tracker.entity=YOUR_TEAM` to the training command.
-`WANDB_API_KEY` can be supplied through environment variables or Colab/Kaggle
-secrets instead of interactive login. Never put API keys in configs or Git.
+- **Change any setting** by adding `key=value` at the end, for example `train.lr=1e-3 train.epochs=5`.
+- **Resume** an interrupted run with `--resume <run>/last.pt`.
+- **Run without Weights & Biases** by adding `tracker.name=local`.
+- Use `--split val` while developing. Use the test set only for final numbers.
 
-To enable tracking for another task, add the following to its YAML config:
+Every run writes a folder `outputs/<run_name>_<timestamp>/`:
 
-```yaml
-tracker:
-  name: wandb
-  project: multimodal-bird-vision
-  mode: online              # online | offline | disabled
-  # entity: YOUR_TEAM
-  # group: scratch-baseline
-  # tags: [classification, scratch]
-  # notes: First baseline experiment
-```
+| File | Contents |
+|---|---|
+| `config.yaml` | The exact settings used, plus git commit and hardware |
+| `best.pt` / `last.pt` | Best checkpoint (on validation) / latest checkpoint, for resuming |
+| `metrics.jsonl`, `summary.json` | Metrics per epoch and the final summary |
+| `training_curves.png` | Training and validation curves |
 
-Classification, colorization, and captioning are still placeholders; use the
-debug task to check tracking until those tasks are implemented. Task code uses
-the existing `Tracker` interface: `log_metrics`, `log_summary`, `log_artifact`,
-and `log_figure`. Figures appear as W&B images and downloadable artifacts.
-The `step` argument is recorded as the `trainer/step` chart axis, independently
-of W&B's internal counter, so logging figures between epochs does not skip
-metrics. Exceptions inside the tracker context mark the W&B run as failed.
+---
 
-Offline W&B runs are stored under `outputs/<run>/wandb/`. To upload one later:
+## Tasks
+
+### Classification
+
+| Config | Model |
+|---|---|
+| `cls_scratch.yaml`, `cls_scratch_residual.yaml` | CNN trained from scratch |
+| `cls_vgg.yaml` | VGG-style CNN trained from scratch |
+| `cls_resnet50.yaml`, `cls_resnet50_finetune*.yaml` | ResNet-50, frozen or fine-tuned |
+| `cls_efficientnet*.yaml` | EfficientNet-B0 |
 
 ```bash
-wandb sync outputs/<run>/wandb/offline-run-<timestamp>-<id>
+python -m src.cli train    --config configs/cls_resnet50.yaml
+python -m src.cli evaluate --config configs/cls_resnet50.yaml --ckpt <run>/best.pt --split test
 ```
 
-Run tracking checks without downloading data or installing PyTorch:
+Evaluation saves accuracy, top-5, macro precision/recall/F1, per-class scores and a confusion matrix.
+
+**Grad-CAM** shows which part of the image drove a prediction:
 
 ```bash
-pip install wandb pyyaml pytest
-python -m pytest tests/test_wandb_tracker.py
+python -m src.cli predict --config configs/cls_resnet50.yaml --ckpt <run>/best.pt --image bird.jpg --gradcam
 ```
 
-## Project structure
+### Colorization
+
+A U-Net decoder on top of a frozen encoder predicts the color channels (Lab *a* and *b*) from lightness.
+
+| Config | Encoder |
+|---|---|
+| `color_scratch*.yaml` | Scratch residual CNN |
+| `color_transfer*.yaml` | EfficientNet-B0 |
+
+`*_perceptual` adds a perceptual loss and `*_finetune` also trains the last encoder stage. The final models
+use `color_*_perceptual.yaml` with `train.perceptual_weight=0.02`. Their weights are in
+[`checkpoints/colorization/`](checkpoints/colorization/).
+
+```bash
+python -m src.cli train   --config configs/color_transfer_perceptual.yaml train.perceptual_weight=0.02
+python -m src.cli predict --config configs/color_transfer_perceptual.yaml --ckpt checkpoints/colorization/efficientnet_perceptual_002.pt --image bird.jpg
+```
+
+### Captioning
+
+A frozen encoder feeds a decoder that writes the caption word by word.
+
+| Config | Decoder |
+|---|---|
+| `caption_lstm.yaml` | LSTM (Show and Tell) |
+| `caption_lstm_attention.yaml` | LSTM with attention (Show, Attend and Tell) |
+| `caption_transformer.yaml` | Transformer |
+
+The `*_scratch` versions use the scratch encoder; pass its checkpoint with
+`model.encoder.checkpoint=/path/to/scratch_residual_cnn.pt`.
+
+```bash
+python -m src.cli train    --config configs/caption_lstm_attention.yaml
+python -m src.cli evaluate --config configs/caption_lstm_attention.yaml --ckpt <run>/best.pt --split test
+python -m src.cli predict  --config configs/caption_lstm_attention.yaml --ckpt <run>/best.pt --image bird.jpg --attention
+```
+
+`--attention` saves a map for every word showing where the model looked.
+
+### Hyperparameter tuning
+
+Grid search and random search over learning rate, weight decay and dropout for the scratch CNN:
+
+```bash
+python -m src.cli tune --config configs/tune_grid.yaml   --list        # show the planned trials
+python -m src.cli tune --config configs/tune_random.yaml --shard 1/4   # run one quarter of the trials
+python -m src.cli tune-report --config configs/tune_grid.yaml --config configs/tune_random.yaml
+```
+
+### Benchmarks against published models
+
+DDColor (colorization) and BLIP (captioning) are scored with this project's own metrics on the same test
+images. They need a GPU; [`notebooks/m2_benchmarks_kaggle.ipynb`](notebooks/m2_benchmarks_kaggle.ipynb)
+runs them on Kaggle.
+
+```bash
+python scripts/benchmark_ddcolor.py --ddcolor-repo ../DDColor
+python scripts/benchmark_blip.py all
+python scripts/build_benchmark_report.py
+```
+
+**Full command reference** for every task, including fine-tuning, Colab and W&B setup:
+[docs/usage.md](docs/usage.md).
+
+---
+
+## Experiment tracking
+
+Runs are logged to the team's Weights & Biases project (`deep_learning_birds/multimodal-bird-vision`).
+
+```bash
+wandb login                                                  # once
+python -m src.cli train --config configs/debug_wandb.yaml    # offline test, nothing uploaded
+```
+
+On Colab or Kaggle, store the key as a secret named `WANDB_API_KEY`. Never put API keys in configs or Git.
+Setup details are in the [usage guide](docs/usage.md#weights--biases-tracking).
+
+---
+
+## Repository layout
 
 ```
-configs/            YAML configs; each inherits from base.yaml via `defaults:`
-notebooks/          experiments only + colab_runner.ipynb (not part of the final code)
+configs/          YAML settings for every experiment (each builds on base.yaml)
 src/
-  cli.py            command line entry point
-  config.py         YAML loading, inheritance, key=value overrides
-  registry.py       name -> class registries (MODELS, DATASETS, TASKS, TRACKERS)
-  tasks/            one Task class per project task (train / evaluate / predict)
-  data/             datasets, transforms, augmentation
-  models/           encoders, heads, colorizer, caption decoder
-  training/         training loops
-  evaluation/       metrics, benchmarking
-  visualization/    plots, Grad-CAM
-  tracking/         Tracker interface + implementations
-  utils/            seeding, device, paths, checkpoints
-outputs/            run outputs (not committed)
+  cli.py          the command line tool
+  tasks/          classification, colorization, captioning (train / evaluate / predict)
+  data/           datasets, transforms, augmentation
+  models/         encoders, classifier heads, colorizer, caption decoders
+  training/       training loops and losses
+  evaluation/     metrics
+  visualization/  plots, Grad-CAM, attention maps
+  tracking/       Weights & Biases and local logging
+scripts/          comparison and benchmark scripts
+reports/          saved results, figures and tables
+docs/             experiment write-ups and the usage guide
+checkpoints/      selected model weights
+notebooks/        exploration and Colab/Kaggle runners (not part of the final code)
+tests/            automated tests
 ```
 
-### Design
+**How the code is organized:** models, tasks and trackers register themselves by name
+(`@MODELS.register("scratch_cnn")`), and configs select them by that name. Adding a model means adding one
+file and importing it in `src/models/__init__.py`; the training code and command line stay unchanged.
 
-- **Registry / Factory**: models, tasks, and trackers register themselves by name (`@MODELS.register("scratch_cnn")`), and configs select them by that name. Adding an encoder means adding one file. The trainer and CLI stay unchanged.
-- **Strategy**: trackers, and later losses and augmentations, are interchangeable objects behind one interface.
-- **Dependency inversion**: training code depends on the abstract `Tracker`, not on a specific tool.
-- **Task interface**: the CLI calls `train / evaluate / predict` on whichever `Task` is selected, so Milestone 2 tasks plug in without changing it.
+---
 
-## How to add a model
+## Contributing
 
-```python
-# src/models/scratch_cnn.py
-from torch import nn
-from src.registry import MODELS
+- Branch from the current integration branch, open a pull request back into it, and get one review.
+- Commit from your own GitHub account, in small commits.
+- Notebooks are for experiments only. Final code lives in `src/` and runs through the command line.
+- Run the tests before pushing:
 
-@MODELS.register("scratch_cnn")
-class ScratchCNN(nn.Module):
-    def __init__(self, depth=4, width=64, dropout=0.3, num_classes=200): ...
+```bash
+python -m pytest tests -q
 ```
-
-Import it in `src/models/__init__.py`, then set `model.name: scratch_cnn` in a config.
-
-## Team workflow
-
-- Create one branch per task (`feat/eda-captions`, `feat/gradcam`). Open a PR into `main` and get one review.
-- Commit from **your own** GitHub account, in small and frequent commits.
-- Notebooks are for experiments only. Final code lives in `src/` and runs through the CLI.
-- On Colab or Kaggle, use `notebooks/colab_runner.ipynb`: clone, install, run the CLI.

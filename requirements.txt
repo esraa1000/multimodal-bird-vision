@@ -13,6 +13,7 @@ matplotlib>=3.8
 seaborn>=0.13
 pandas>=2.1
 scikit-learn>=1.4
+scikit-image>=0.22
 imagehash>=4.3
 pyspellchecker>=0.8
 nltk>=3.8
