@@ -1,0 +1,81 @@
+{
+  "_comment": "Checkpoints used by the demo. Relative paths are looked up in $MBV_MODELS_DIR first (default: demo_models/ in the repo), then from the repository root.",
+  "classification": {
+    "efficientnet": {
+      "label": "EfficientNet-B0",
+      "detail": "ImageNet-pretrained, frozen encoder, MLP head",
+      "path": "efficientnet_b0_frozen_mlp.pt",
+      "test_top1": 78.62
+    },
+    "resnet50": {
+      "label": "ResNet-50",
+      "detail": "ImageNet-pretrained, frozen encoder, linear head",
+      "path": "resnet50_frozen.pt",
+      "test_top1": 69.64
+    },
+    "scratch": {
+      "label": "Scratch residual CNN",
+      "detail": "Trained from scratch, strong augmentation, 80 epochs",
+      "path": "scratch_residual_cnn.pt",
+      "test_top1": 62.24
+    }
+  },
+  "colorization": {
+    "efficientnet": {
+      "label": "EfficientNet-B0 + U-Net",
+      "detail": "Frozen encoder, L1 + 0.02 x perceptual loss",
+      "path": "checkpoints/colorization/efficientnet_perceptual_002.pt",
+      "test_psnr": 24.219
+    },
+    "scratch": {
+      "label": "Scratch CNN + U-Net",
+      "detail": "Frozen scratch encoder, L1 + 0.02 x perceptual loss",
+      "path": "checkpoints/colorization/scratch_perceptual_002.pt",
+      "test_psnr": 23.714
+    }
+  },
+  "captioning": {
+    "effnet_lstm_attention": {
+      "label": "EfficientNet-B0 + LSTM with attention",
+      "encoder": "EfficientNet-B0",
+      "decoder": "LSTM + attention",
+      "path": "effnet_lstm_attention_BEST.pt",
+      "note": "Checkpoint from the team's Kaggle runs (6 Dec)."
+    },
+    "effnet_lstm": {
+      "label": "EfficientNet-B0 + LSTM",
+      "encoder": "EfficientNet-B0",
+      "decoder": "LSTM",
+      "path": "effnet_show_and_tell.pt",
+      "note": "Checkpoint from the team's Kaggle runs (6 Dec)."
+    },
+    "effnet_transformer": {
+      "label": "EfficientNet-B0 + Transformer",
+      "encoder": "EfficientNet-B0",
+      "decoder": "Transformer",
+      "path": "effnet_transformer_15ep.pt",
+      "note": "Checkpoint from 6 Dec, trained before the Transformer word-embedding fix (commit aff52af), so its captions are often broken. The final Transformer run is in the Results table."
+    },
+    "scratch_lstm_attention": {
+      "label": "Scratch CNN + LSTM with attention",
+      "encoder": "Scratch CNN",
+      "decoder": "LSTM + attention",
+      "path": "scratch_lstm_attention.pt",
+      "note": "Checkpoint from the team's Kaggle runs (6 Dec)."
+    },
+    "scratch_lstm": {
+      "label": "Scratch CNN + LSTM",
+      "encoder": "Scratch CNN",
+      "decoder": "LSTM",
+      "path": "scratch_show_and_tell.pt",
+      "note": "Checkpoint from the team's Kaggle runs (6 Dec)."
+    },
+    "scratch_transformer": {
+      "label": "Scratch CNN + Transformer",
+      "encoder": "Scratch CNN",
+      "decoder": "Transformer",
+      "path": "scratch_transformer.pt",
+      "note": "Checkpoint from 6 Dec, trained before the Transformer word-embedding fix (commit aff52af), so its captions are often broken. The final Transformer run is in the Results table."
+    }
+  }
+}

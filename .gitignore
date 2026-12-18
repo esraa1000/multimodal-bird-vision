@@ -31,3 +31,8 @@ Thumbs.db
 
 # Microsoft Office temporary lock files
 ~$*
+
+# demo UI
+demo_models/
+demo/web/node_modules/
+demo/web/dist/

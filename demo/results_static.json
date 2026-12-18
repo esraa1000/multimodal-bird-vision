@@ -1,0 +1,23 @@
+{
+  "_sources": "Classification: W&B test runs 99s3e1dq, shvozh2k, w35pixhp (Benchmarking report). Benchmarks: reports/benchmarks on branch feat/m2-benchmarks. B-CNN: Lin et al., ICCV 2015, Table 1.",
+  "classification": [
+    {"model": "EfficientNet-B0", "kind": "Transfer (frozen, MLP head)", "top1": 78.62, "top5": 95.18, "precision": 79.60, "recall": 78.79, "f1": 78.63, "params_total": 4766020, "params_trainable": 758472},
+    {"model": "ResNet-50", "kind": "Transfer (frozen, linear head)", "top1": 69.64, "top5": 91.70, "precision": 70.48, "recall": 69.92, "f1": 69.53, "params_total": 23917832, "params_trainable": 409800},
+    {"model": "Scratch residual CNN", "kind": "From scratch", "top1": 62.24, "top5": 84.60, "precision": 63.44, "recall": 62.25, "f1": 61.91, "params_total": 11271432, "params_trainable": 11271432}
+  ],
+  "classification_reference": {"model": "B-CNN [D,M] with fine-tuning (published)", "top1": 84.1},
+  "resnet_trials": [
+    {"trial": "Frozen encoder, light augmentation", "val_acc": 68.11},
+    {"trial": "Frozen encoder, strong augmentation", "val_acc": 66.78},
+    {"trial": "Fine-tune layer4", "val_acc": 65.44},
+    {"trial": "Fine-tune layer4, BatchNorm statistics fixed", "val_acc": 67.45}
+  ],
+  "colorization": [
+    {"model": "EfficientNet-B0 + U-Net", "kind": "Ours", "psnr": 24.219, "ssim": 0.9311, "mae": 0.0453},
+    {"model": "Scratch CNN + U-Net", "kind": "Ours", "psnr": 23.714, "ssim": 0.9276, "mae": 0.0488},
+    {"model": "DDColor", "kind": "Published, not trained on CUB", "psnr": 22.718, "ssim": 0.9183, "mae": 0.0532}
+  ],
+  "captioning_benchmark": [
+    {"model": "BLIP base (Salesforce)", "kind": "Published, not trained on CUB", "bleu1": 0.432, "bleu4": 0.075, "rouge_l": 0.323, "cider": 0.034, "distinct_captions": 1449}
+  ]
+}
