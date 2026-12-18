@@ -12,7 +12,7 @@ Each task can use an encoder **trained from scratch** or a **pretrained** one (E
 CSE488 Deep Learning course project, Ain Shams University.
 
 **Contents:** [Results](#results) · [Quick start](#quick-start) · [Commands](#commands) ·
-[Tasks](#tasks) · [Experiment tracking](#experiment-tracking) · [Repository layout](#repository-layout) ·
+[Tasks](#tasks) · [Demo web app](#demo-web-app) · [Experiment tracking](#experiment-tracking) · [Repository layout](#repository-layout) ·
 [Contributing](#contributing)
 
 ---
@@ -204,6 +204,37 @@ python scripts/build_benchmark_report.py
 
 ---
 
+## Demo web app
+
+An interactive web page that runs the whole pipeline on **any image from the dataset** and shows every
+intermediate step: preprocessing, encoder feature maps, Grad-CAM, the Lab color channels, word-by-word
+caption decoding with attention maps, beam search, and the saved results.
+
+**1. Install** (once): Python packages plus [Node.js](https://nodejs.org/) 20 or newer.
+
+```bash
+pip install fastapi "uvicorn[standard]"
+cd demo/web
+npm install
+npm run build
+cd ../..
+```
+
+**2. Put the checkpoints** listed in [`demo/models.json`](demo/models.json) in a folder, for example
+`demo_models/`. The colorization checkpoints are already in `checkpoints/colorization/`. Models that are
+missing are simply hidden in the page.
+
+**3. Start it** (the dataset must be downloaded with `python -m src.cli prepare-data`):
+
+```bash
+python -m demo.server --models-dir demo_models
+```
+
+Open http://127.0.0.1:8000. Add `--data-dir <folder>` if the dataset is not in `data/`.
+Details: [demo/README.md](demo/README.md).
+
+---
+
 ## Experiment tracking
 
 Runs are logged to the team's Weights & Biases project (`deep_learning_birds/multimodal-bird-vision`).
@@ -235,6 +266,7 @@ scripts/          comparison and benchmark scripts
 reports/          saved results, figures and tables
 docs/             experiment write-ups and the usage guide
 checkpoints/      selected model weights
+demo/             demo web app (FastAPI backend + React interface in demo/web)
 notebooks/        exploration and Colab/Kaggle runners (not part of the final code)
 tests/            automated tests
 ```
