@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { STATIC, fileTitle, imageUrl, pretty, useApi, type ImageItem, type Sample } from './api'
 import ImagePicker from './ImagePicker'
+import Egg from './Egg'
 import { ErrorBox, Loading } from './ui'
 import Overview from './pages/Overview'
 import DataPage from './pages/DataPage'
@@ -49,6 +50,8 @@ export default function App() {
     go(page, s)
   }
 
+  const stage = Math.max(0, PAGES.findIndex((p) => p.id === page))
+
   const randomize = () => {
     if (!meta.data) return
     if (STATIC) {
@@ -79,6 +82,21 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <div className="journey" aria-label="Pipeline progress">
+          <div className="journey-track">
+            <span className="journey-fill" style={{ width: `${(stage / (PAGES.length - 1)) * 100}%` }} />
+            {PAGES.map((p, i) => (
+              <button key={p.id} className={`journey-stop${i <= stage ? ' done' : ''}${i === stage ? ' here' : ''}`}
+                style={{ left: `${(i / (PAGES.length - 1)) * 100}%` }} onClick={() => go(p.id)} title={p.label}>
+                <span className="journey-dot" />
+                <span className="journey-label">{p.label}</span>
+              </button>
+            ))}
+            <div className="journey-egg" style={{ left: `${(stage / (PAGES.length - 1)) * 100}%` }}>
+              <Egg key={page} progress={stage / (PAGES.length - 1)} compact size={46} label="Pipeline progress" />
+            </div>
+          </div>
+        </div>
       </header>
 
       {page !== 'results' && (
