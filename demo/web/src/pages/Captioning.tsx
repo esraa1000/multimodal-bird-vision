@@ -9,11 +9,12 @@ export default function Captioning({ sample, models }: { sample: Sample; models:
   const [step, setStep] = useState(0)
   const [beamStep, setBeamStep] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [beamPlaying, setBeamPlaying] = useState(false)
   const [showAllRefs, setShowAllRefs] = useState(false)
   const [compare, setCompare] = useState(false)
   const cmp = useApi(compare ? `/api/caption-compare/${sample.split}/${sample.index}` : null)
 
-  useEffect(() => { setStep(0); setBeamStep(0); setPlaying(false) }, [data])
+  useEffect(() => { setStep(0); setBeamStep(0); setPlaying(false); setBeamPlaying(false) }, [data])
   useEffect(() => { setCompare(false) }, [sample.split, sample.index])
   useEffect(() => {
     if (!playing || !data) return
@@ -24,6 +25,15 @@ export default function Captioning({ sample, models }: { sample: Sample; models:
     }), 900)
     return () => window.clearInterval(id)
   }, [playing, data])
+  useEffect(() => {
+    if (!beamPlaying || !data) return
+    const n = data.beam.history.length
+    const id = window.setInterval(() => setBeamStep((s) => {
+      if (s + 1 >= n) { setBeamPlaying(false); return s }
+      return s + 1
+    }), 900)
+    return () => window.clearInterval(id)
+  }, [beamPlaying, data])
 
   const picker = (
     <div className="model-picker">
@@ -31,7 +41,6 @@ export default function Captioning({ sample, models }: { sample: Sample; models:
       <select id="cap-model" value={model} onChange={(e) => setModel(e.target.value)}>
         {keys.map((k) => <option key={k} value={k}>{models[k].label}</option>)}
       </select>
-      {models[model]?.note && <span className="small muted">{models[model].note}</span>}
     </div>
   )
 
@@ -116,7 +125,10 @@ export default function Captioning({ sample, models }: { sample: Sample; models:
 
       <Step n={4} title="Beam search (width 3)" lead="Instead of committing to one word, keep the 3 best partial captions at every step. The final choice maximizes log p / length^0.7, so longer captions are not unfairly punished.">
         <div className="player">
-          <input type="range" min={0} max={data.beam.history.length - 1} value={beamStep} onChange={(e) => setBeamStep(Number(e.target.value))} aria-label="beam step" />
+          <button className="btn" onClick={() => { if (beamStep >= data.beam.history.length - 1) setBeamStep(0); setBeamPlaying(!beamPlaying) }}>{beamPlaying ? '❚❚ Pause' : '▶ Play'}</button>
+          <button className="btn ghost" disabled={beamStep === 0} onClick={() => { setBeamPlaying(false); setBeamStep(beamStep - 1) }}>‹</button>
+          <input type="range" min={0} max={data.beam.history.length - 1} value={beamStep} onChange={(e) => { setBeamPlaying(false); setBeamStep(Number(e.target.value)) }} aria-label="beam step" />
+          <button className="btn ghost" disabled={beamStep >= data.beam.history.length - 1} onClick={() => { setBeamPlaying(false); setBeamStep(beamStep + 1) }}>›</button>
           <span className="small muted">step {beamStep + 1} / {data.beam.history.length}</span>
         </div>
         <table className="table">
@@ -159,7 +171,6 @@ export default function Captioning({ sample, models }: { sample: Sample; models:
             </div>
           </>
         )}
-        <Note>Sentence-level BLEU uses smoothing, so per-image values differ slightly from the corpus BLEU in the report tables.</Note>
       </Step>
 
       <Step n={6} title="All six models on this image" lead="Same image, every encoder–decoder pair, beam search width 3.">
@@ -179,7 +190,6 @@ export default function Captioning({ sample, models }: { sample: Sample; models:
             </tbody>
           </table>
         )}
-        <Note>These caption checkpoints come from the team's Kaggle runs. Test-set results of the final runs are on the Results page.</Note>
       </Step>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { imageUrl, useApi, type Json, type Sample } from '../api'
+import { STATIC, imageUrl, useApi, type Json, type Sample } from '../api'
 import { ErrorBox, Figure, Loading, Note, Step } from '../ui'
 
 const FACTS = [
@@ -13,7 +13,7 @@ const FACTS = [
 
 export default function DataPage({ sample, info, meta }: { sample: Sample; info: Json; meta: Json }) {
   const [seed, setSeed] = useState(0)
-  const aug = useApi(`/api/augment/${sample.split}/${sample.index}?r=${seed}`)
+  const aug = useApi(`/api/augment/${sample.split}/${sample.index}${STATIC ? '' : `?r=${seed}`}`)
 
   return (
     <div className="stack">
@@ -39,7 +39,7 @@ export default function DataPage({ sample, info, meta }: { sample: Sample; info:
       </Step>
 
       <Step n={3} title="Training augmentation" lead="Applied to training images only, every time an image is loaded, so each epoch sees a different version.">
-        <div className="toolbar"><button className="btn ghost" onClick={() => setSeed(seed + 1)}>↻ New random samples</button></div>
+        {!STATIC && <div className="toolbar"><button className="btn ghost" onClick={() => setSeed(seed + 1)}>↻ New random samples</button></div>}
         {aug.loading && <Loading what="Augmenting…" />}
         {aug.error && <ErrorBox error={aug.error} />}
         {aug.data && (

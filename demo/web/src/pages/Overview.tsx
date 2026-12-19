@@ -84,7 +84,6 @@ export default function Overview({ sample, go }: { sample: Sample; go: (p: strin
           )}
         </article>
       </div>
-      <p className="note">The first request loads each model (a few seconds on a CPU). Click a card or a tab to see every intermediate step.</p>
     </div>
   )
 }

@@ -51,6 +51,10 @@ More detail: [captioning results](docs/captioning_results.md) ·
 [benchmarks against published models](reports/benchmarks/README.md) ·
 [ResNet-50 experiments](docs/resnet50_experiments.md) · [Grad-CAM analysis](docs/gradcam_analysis.md)
 
+**Trained models** (checkpoints, too large for GitHub), on Google Drive:
+[folder 1](https://drive.google.com/drive/folders/1z1Yoez-_Llp7vAzfIslgnC8214gfoEji?usp=drive_link) ·
+[folder 2](https://drive.google.com/drive/folders/1NjkXRbL_2EvemKLqLQ-XHMJrDh6chrkS?usp=drive_link)
+
 ---
 
 ## Quick start
@@ -221,7 +225,7 @@ cd ../..
 ```
 
 **2. Put the checkpoints** listed in [`demo/models.json`](demo/models.json) in a folder, for example
-`demo_models/`. The colorization checkpoints are already in `checkpoints/colorization/`. Models that are
+`demo_models/`. Download them from the [Google Drive folders](#results) linked under Results. The colorization checkpoints are already in `checkpoints/colorization/`. Models that are
 missing are simply hidden in the page.
 
 **3. Start it** (the dataset must be downloaded with `python -m src.cli prepare-data`):

@@ -64,11 +64,15 @@ def available(task: str) -> dict:
     return out
 
 
+# The static export (demo/export_static.py) sets this to "JPEG" to keep the files small.
+IMAGE_FORMAT = os.environ.get("MBV_IMAGE_FORMAT", "PNG")
+
+
 def img_url(image: Image.Image, size: int | None = None, fmt: str = "PNG") -> str:
     if size:
         image = image.copy()
         image.thumbnail((size, size))
-    return to_data_url(image, fmt)
+    return to_data_url(image, "JPEG" if IMAGE_FORMAT == "JPEG" else fmt)
 
 
 # ================================================================== dataset

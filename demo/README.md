@@ -55,3 +55,18 @@ Open http://127.0.0.1:8000. Add `--data-dir <folder>` if the dataset is not in t
 - `web/`: React + TypeScript (Vite). Images arrive as PNG data URLs inside the JSON responses.
 
 Everything runs on a CPU; the first request for each task loads its models (a few seconds).
+
+## Static version (GitHub Pages)
+
+GitHub Pages cannot run the Python models, so the online version shows **precomputed** results for a
+few chosen birds (`IMAGES` in [`export_static.py`](export_static.py)):
+
+```bash
+python -m demo.export_static --models-dir demo_models     # writes demo/web/public/static-data/
+cd demo/web
+VITE_STATIC=1 npm run build                               # the app reads those files instead of /api
+```
+
+On every push to `main` that changes `demo/web/`, the workflow
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) builds the static app and publishes it.
+One-time setup: repository **Settings → Pages → Source: GitHub Actions**.

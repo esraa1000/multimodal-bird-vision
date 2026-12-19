@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fileTitle, imageUrl, pretty, useApi, type Sample } from './api'
+import { STATIC, fileTitle, imageUrl, pretty, useApi, type ImageItem, type Sample } from './api'
 import ImagePicker from './ImagePicker'
 import { ErrorBox, Loading } from './ui'
 import Overview from './pages/Overview'
@@ -51,6 +51,12 @@ export default function App() {
 
   const randomize = () => {
     if (!meta.data) return
+    if (STATIC) {
+      const others = meta.data.items.filter((i: ImageItem) => i.split !== sample.split || i.index !== sample.index)
+      const it = others[Math.floor(Math.random() * others.length)]
+      go(page, { split: it.split, index: it.index })
+      return
+    }
     const n = meta.data.splits[sample.split]
     go(page, { split: sample.split, index: Math.floor(Math.random() * n) })
   }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { imageUrl, pretty, useApi, type ImageItem, type Json, type Sample } from './api'
+import { STATIC, imageUrl, pretty, useApi, type ImageItem, type Json, type Sample } from './api'
 import { ErrorBox, Loading, Tabs } from './ui'
 
 const PAGE = 48
@@ -18,10 +18,12 @@ export default function ImagePicker({ meta, current, onPick, onClose }: { meta: 
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const path = `/api/images?split=${split}&offset=${page * PAGE}&limit=${PAGE}` +
+  const path = `/api/images?split=${STATIC ? 'all' : split}&offset=${page * PAGE}&limit=${PAGE}` +
     (species !== '' ? `&species=${species}` : '') + (query ? `&q=${encodeURIComponent(query)}` : '')
   const { data, loading, error } = useApi(path)
-  const speciesList: { id: number; name: string }[] = meta.species
+  const speciesList: { id: number; name: string }[] = STATIC
+    ? meta.species.filter((s: { id: number }) => meta.items.some((i: ImageItem) => i.label === s.id))
+    : meta.species
   const filtered = useMemo(
     () => speciesList.filter((s) => pretty(s.name).toLowerCase().includes(speciesFilter.toLowerCase())),
     [speciesList, speciesFilter],
@@ -29,6 +31,12 @@ export default function ImagePicker({ meta, current, onPick, onClose }: { meta: 
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE)) : 1
 
   const random = () => {
+    if (STATIC) {
+      const others = meta.items.filter((i: ImageItem) => i.split !== current.split || i.index !== current.index)
+      const it = others[Math.floor(Math.random() * others.length)]
+      onPick({ split: it.split, index: it.index })
+      return
+    }
     const n = meta.splits[split]
     onPick({ split, index: Math.floor(Math.random() * n) })
   }
@@ -41,7 +49,9 @@ export default function ImagePicker({ meta, current, onPick, onClose }: { meta: 
           <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="picker-controls">
-          <Tabs
+          {STATIC ? (
+            <span className="small muted">{meta.items.length} preselected birds in the online version · run the app locally for all 11,788 images</span>
+          ) : <Tabs
             value={split}
             onChange={setSplit}
             options={[
@@ -49,11 +59,11 @@ export default function ImagePicker({ meta, current, onPick, onClose }: { meta: 
               { value: 'val', label: `Validation (${meta.splits.val.toLocaleString()})` },
               { value: 'test', label: `Test (${meta.splits.test.toLocaleString()})` },
             ]}
-          />
+          />}
           <div className="species-select">
             <input placeholder="Filter species…" value={speciesFilter} onChange={(e) => setSpeciesFilter(e.target.value)} />
             <select value={species} onChange={(e) => setSpecies(e.target.value === '' ? '' : Number(e.target.value))}>
-              <option value="">All 200 species</option>
+              <option value="">{STATIC ? 'All species' : 'All 200 species'}</option>
               {filtered.map((s) => (
                 <option key={s.id} value={s.id}>{s.id + 1}. {pretty(s.name)}</option>
               ))}
